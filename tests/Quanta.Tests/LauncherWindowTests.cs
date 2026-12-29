@@ -5,6 +5,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Quanta.Core.Config;
 using Quanta.Core.Interfaces;
+using Quanta.Domain.Commands;
 using Quanta.Domain.Search;
 using Quanta.Infrastructure.Storage;
 using Quanta.Infrastructure.System;
@@ -97,15 +98,18 @@ public sealed class LauncherWindowTests
         Assert.Equal("fast", vm.SelectedResult?.Id);
 
         // Render only synthetic rows. Settings captures are opt-in for disposable CI runners.
-        vm.SearchText = "g";
-        await WaitUntil(() => !vm.IsLoading);
-        vm.SelectedIndex = 2;
         var path = Environment.GetEnvironmentVariable("QUANTA_SNAPSHOT_DIR");
         foreach (string theme in new[] { "Light", "Dark" })
         {
             app.Resources.MergedDictionaries[0] = Resources("Themes/" + theme + "Theme");
             main.UpdateThemeIcon(theme == "Dark");
+            vm.SearchText = "g";
+            await WaitUntil(() => !vm.IsLoading);
+            vm.SelectedIndex = 2;
             Capture(main, 540, 326, path, theme + "-launcher");
+            vm.SearchText = "record";
+            await WaitUntil(() => !vm.IsLoading);
+            Capture(main, 540, 196, path, theme + "-options");
             if (string.IsNullOrEmpty(path)) continue;
             var settings = new CommandSettingsWindow();
             settings.Commands.Clear();
@@ -131,7 +135,51 @@ public sealed class LauncherWindowTests
             Capture(overlay, 238, 228, path, theme + "-recording");
             overlay.Close();
         }
+        if (!string.IsNullOrEmpty(path)) await MeasureLocalSearchAsync(path);
         main.Close();
+    }
+
+    // CI diagnostics, with the real launcher pipeline but without opening a window, launching
+    // processes or contacting any service. Timing is informational on shared Windows hosts.
+    private static async Task MeasureLocalSearchAsync(string output)
+    {
+        var directory = Directory.CreateTempSubdirectory("quanta-timing-");
+        try
+        {
+            using var usage = new UsageTracker(Path.Combine(directory.FullName, "usage.json"));
+            var engine = new SearchEngine(usage, new CommandRouter(usage), new FileSearchProvider(),
+                new WindowManager(), SearchResultScorer.Instance, ExecutablePathCache.Instance);
+            using var recorder = new TestRecorder();
+            using var hotkey = new HotkeyManager();
+            var model = new MainViewModel(engine, new ConfigLoaderService(), recorder, hotkey);
+            var elapsed = new List<double>();
+            for (int i = 0; i < 42; i++)
+            {
+                string keyword = i % 2 == 0 ? "notepad" : "calc";
+                var ready = new TaskCompletionSource<double>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+                {
+                    if (args.PropertyName == nameof(model.SelectedResult) && model.SelectedResult?.CanExecute == true)
+                        ready.TrySetResult(timer.Elapsed.TotalMilliseconds);
+                }
+                model.PropertyChanged += Changed;
+                model.SearchText = keyword;
+                double ms = await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                model.PropertyChanged -= Changed;
+                Assert.Equal(keyword, model.SelectedResult!.CommandConfig?.Keyword);
+                if (i >= 2) elapsed.Add(ms);
+            }
+            elapsed.Sort();
+            string content = string.Concat(Enumerable.Repeat("北京 México · ", 32));
+            long before = GC.GetTotalAllocatedBytes(true);
+            var qr = Assert.Single(await engine.SearchAsync("qr " + content));
+            long bytes = GC.GetTotalAllocatedBytes(true) - before;
+            Assert.True(qr.CanExecute);
+            File.WriteAllText(Path.Combine(output, "search-timing.txt"), FormattableString.Invariant(
+                $"40 warm exact matches (30 ms debounce included): P50 {elapsed[19]:F1} ms, P95 {elapsed[37]:F1} ms.\nQR preview, {content.Length} chars, process allocation delta: {bytes} bytes.\n"));
+        }
+        finally { directory.Delete(true); }
     }
 
     private static void Capture(Window window, int width, int height, string? output, string name)
@@ -183,6 +231,11 @@ public sealed class LauncherWindowTests
         public Task<List<SearchResult>> SearchAsync(string query, CancellationToken cancellationToken = default,
             Action<List<SearchResult>>? publishLocal = null)
         {
+            if (query == "record") return Task.FromResult(new List<SearchResult>
+            {
+                new() { Type = SearchResultType.RecordCommand, Title = "record",
+                    RecordData = new RecordCommandData { OutputPath = @"C:\Recordings" } }
+            });
             if (query == "slow") { SlowStarted.TrySetResult(); return Slow.Task; }
             if (query != "g") return Task.FromResult(new List<SearchResult> { Row(query) });
             publishLocal?.Invoke(Sample());

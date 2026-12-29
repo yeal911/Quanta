@@ -49,6 +49,31 @@ public sealed class LauncherPolicyTests : IDisposable
     }
 
     [Theory]
+    [InlineData("255,165,0", "#FFA500")]
+    [InlineData("rgb(230, 126, 34)", "#E67E22")]
+    [InlineData("hsl(28,79%,52%)", "#E57E24")]
+    [InlineData("0, 0%, 50%", "#808080")]
+    [InlineData("#123", "#112233")]
+    public async Task ColorSamplesProvideThreeFormats(string input, string hex)
+    {
+        var row = await new CommandRouter(_usage).TryHandleCommandAsync(input);
+        Assert.Equal(SearchResultType.Color, row!.Type);
+        Assert.Equal(hex, row.CopyValue);
+        Assert.StartsWith("rgb(", row.ColorInfo!.Rgb);
+        Assert.StartsWith("hsl(", row.ColorInfo.Hsl);
+    }
+
+    [Theory]
+    [InlineData("my-app")]
+    [InlineData("quanta-v2")]
+    [InlineData("rgb(0,0,0")]
+    [InlineData("rgb(256,0,0)")]
+    [InlineData("hsl(0,101%,50%)")]
+    public async Task NonToolQueriesRemainSearchable(string input) =>
+        Assert.Null(await new CommandRouter(_usage).TryHandleCommandAsync(input));
+
+    [Theory]
+    [InlineData("123", "123", 123)]
     [InlineData("2^-3", "0.125", .125)]
     [InlineData("log(100)", "4.60517018598809", 4.60517018598809)]
     [InlineData("1 kg to lbs", "2.2 lbs", 2.2046226218)]

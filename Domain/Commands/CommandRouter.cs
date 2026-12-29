@@ -53,9 +53,6 @@ public class CommandRouter
     private static readonly Regex PureMathRegex = new(@"^[A-Za-z_\d\s\+\-\*\/%\^\(\)\.,]+$", RegexOptions.Compiled);
 
     /// <summary>
-    /// 匹配 Google 搜索的正则表达式，格式为: g 关键字
-    /// </summary>
-    /// <summary>
     /// 匹配单位换算的正则表达式，格式为: {数字} {源单位} to/in {目标单位}
     /// 例如: 100 km to mile, 30 c to f, 1 nautical mile to km
     /// 单位部分允许多词别名（如 "nautical mile"），与 UnitConverter 别名表保持一致。
@@ -83,14 +80,14 @@ public class CommandRouter
     /// 匹配RGB格式
     /// </summary>
     private static readonly Regex ColorRgbRegex = new(
-        @"^(?:rgb\s*\(\s*)?(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)?$",
+        @"^(?:(?<open>rgb)\s*\(\s*)?(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?(open)\))$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>
     /// 匹配HSL格式
     /// </summary>
     private static readonly Regex ColorHslRegex = new(
-        @"^(?:hsl\s*\(\s*)?(\d{1,3})\s*,\s*(\d{1,3})%?\s*,\s*(\d{1,3})%?\s*\)?$",
+        @"^(?:(?<open>hsl)\s*\(\s*)?(\d{1,3})\s*,\s*(\d{1,3})%?\s*,\s*(\d{1,3})%?\s*(?(open)\))$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     // ── 文本工具 ──────────────────────────────────────────────
@@ -118,7 +115,7 @@ public class CommandRouter
 
     /// <summary>
     /// 尝试将用户输入解析为命令并异步执行。
-    /// 依次匹配 PowerShell 命令、计算表达式和 Google 搜索。
+    /// 显式命令优先，识别单位和货币后才尝试无前缀的数学表达式。
     /// </summary>
     /// <param name="input">用户输入的原始文本</param>
     /// <returns>如果匹配到命令则返回对应的搜索结果，否则返回 null</returns>
@@ -126,62 +123,39 @@ public class CommandRouter
     {
         if (string.IsNullOrWhiteSpace(input)) return null;
 
-        Logger.Debug($"Input: '{input}'");
 
         // PowerShell 命令（> command）——搜索阶段仅构造预览项，不启动进程；
         // 实际执行移至用户显式确认（Enter / Ctrl+数字）后的 ExecutePowerShellCommandAsync
         var psMatch = PowerShellRegex.Match(input);
-        Logger.Debug($"PowerShellRegex: {psMatch.Success}");
         if (psMatch.Success) return BuildPowerShellPreview(psMatch.Groups[1].Value);
 
         // 数学计算（calc expression）
         var calcMatch = CalcRegex.Match(input);
-        Logger.Debug($"CalcRegex: {calcMatch.Success}, Groups[1]: '{calcMatch.Groups[1].Value}'");
         if (calcMatch.Success) return Calculate(calcMatch.Groups[1].Value);
 
-        // 纯数学表达式（无 calc 前缀，例如 2+2）
+        // 单位优先，避免把 km/h 或负温度当作算式
         var unitMatch = UnitConvertRegex.Match(input);
-        Logger.Debug($"UnitConvertRegex: {unitMatch.Success}");
         if (unitMatch.Success)
         {
             var converted = ConvertUnit(unitMatch.Groups[1].Value, unitMatch.Groups[2].Value, unitMatch.Groups[3].Value);
             if (converted != null) return converted;
         }
 
-        // 文本工具（base64 / base64d / md5 / sha256 / url / json）
+        // 货币换算
         var currencyMatch = CurrencyConvertRegex.Match(input);
-        Logger.Debug($"CurrencyConvertRegex: {currencyMatch.Success}");
         if (currencyMatch.Success)
         {
             return await ConvertCurrencyAsync(currencyMatch.Groups[1].Value, currencyMatch.Groups[2].Value, currencyMatch.Groups[3].Value, cancellationToken);
         }
 
-        // 颜色转换（例如 #E67E22, rgb(255,0,0), hsl(0,100%,50%)）
-        // 尝试HEX格式
-        var hexMatch = ColorHexRegex.Match(input);
-        if (hexMatch.Success)
-        {
-            var colorResult = ConvertColor(hexMatch.Value);
-            if (colorResult != null) return colorResult;
-        }
+        // A numeric input is a number. Use #123 or #123456 for a numeric hex color.
+        if (ColorHexRegex.IsMatch(input) && !input.All(char.IsDigit)) return ConvertColor(input);
+        var rgb = ColorRgbRegex.Match(input);
+        if (rgb.Success) return ConvertColor(input, rgb);
+        var hsl = ColorHslRegex.Match(input);
+        if (hsl.Success) return ConvertColor(input, hsl, isHsl: true);
 
-        // 尝试RGB格式
-        var rgbMatch = ColorRgbRegex.Match(input);
-        if (rgbMatch.Success)
-        {
-            var colorResult = ConvertColor(rgbMatch.Value);
-            if (colorResult != null) return colorResult;
-        }
-
-        // 尝试HSL格式
-        var hslMatch = ColorHslRegex.Match(input);
-        if (hslMatch.Success)
-        {
-            var colorResult = ConvertColor(hslMatch.Value);
-            if (colorResult != null) return colorResult;
-        }
-
-        // 单位换算（优先于 Google 搜索，避免被 "g" 误匹配）
+        // 文本工具
         var base64Match = Base64Regex.Match(input);
         if (base64Match.Success) return TextBase64Encode(base64Match.Groups[1].Value);
 
@@ -201,14 +175,12 @@ public class CommandRouter
         if (jsonMatch.Success) return TextJson(jsonMatch.Groups[1].Value);
 
         var pureMathMatch = PureMathRegex.Match(input);
-        Logger.Debug($"PureMathRegex: {pureMathMatch.Success}");
         if (pureMathMatch.Success)
         {
             var trimmed = input.Trim();
             if (trimmed.Length > 0 && LooksLikeMathExpression(trimmed)) return Calculate(trimmed);
         }
 
-        // 货币换算（优先于单位换算，例如 100 USD to CNY）
         return null;
     }
 
@@ -357,7 +329,9 @@ public class CommandRouter
             || string.Equals(input, "e", StringComparison.OrdinalIgnoreCase))
             return true;
 
-        if (input.IndexOfAny(new[] { '+', '-', '*', '/', '%', '^' }) >= 0)
+        // Keep file and app names such as "my-app" available to the other providers.
+        if (input.IndexOfAny(['+', '-', '*', '/', '%', '^']) >= 0 &&
+            Regex.IsMatch(input, @"^[\s(+\-]*(?:\d|\.\d|(?:pi|e)\b)", RegexOptions.IgnoreCase))
             return true;
 
         if (Regex.IsMatch(input, @"^(?:abs|sign|floor|ceil|round|min|max|sqrt|log(?:10)?|sin|cos|tan|asin|acos|atan|rad|deg)\s*\(", RegexOptions.IgnoreCase))
@@ -472,45 +446,23 @@ public class CommandRouter
     /// 颜色转换：HEX ↔ RGB ↔ HSL
     /// 支持输入格式: #RRGGBB, rgb(r,g,b), hsl(h,s%,l%)
     /// </summary>
-    private SearchResult? ConvertColor(string colorInput)
+    private SearchResult? ConvertColor(string colorInput, Match? channels = null, bool isHsl = false)
     {
         try
         {
             int r, g, b;
             string input = colorInput.Trim();
-            string inputLower = input.ToLower();
-
-            // 解析输入颜色
-            if (inputLower.StartsWith("rgb"))
+            if (channels != null)
             {
-                // RGB格式: rgb(255, 0, 0) 或 255,0,0
-                var match = System.Text.RegularExpressions.Regex.Match(input, @"rgb\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                if (match.Success)
+                int first = int.Parse(channels.Groups[1].Value);
+                int second = int.Parse(channels.Groups[2].Value);
+                int third = int.Parse(channels.Groups[3].Value);
+                if (isHsl)
                 {
-                    r = int.Parse(match.Groups[1].Value);
-                    g = int.Parse(match.Groups[2].Value);
-                    b = int.Parse(match.Groups[3].Value);
+                    if (first > 360 || second > 100 || third > 100) return null;
+                    HslToRgb(first, second / 100.0, third / 100.0, out r, out g, out b);
                 }
-                else
-                {
-                    return null;
-                }
-            }
-            else if (inputLower.StartsWith("hsl"))
-            {
-                // HSL格式: hsl(0, 100%, 50%) 或 0,100%,50%
-                var match = System.Text.RegularExpressions.Regex.Match(input, @"hsl\s*\(\s*(\d+)\s*,\s*(\d+)%?\s*,\s*(\d+)%?\s*\)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                if (match.Success)
-                {
-                    double hVal = double.Parse(match.Groups[1].Value);
-                    double sVal = double.Parse(match.Groups[2].Value) / 100.0;
-                    double lVal = double.Parse(match.Groups[3].Value) / 100.0;
-                    HslToRgb(hVal, sVal, lVal, out r, out g, out b);
-                }
-                else
-                {
-                    return null;
-                }
+                else (r, g, b) = (first, second, third);
             }
             else
             {
@@ -616,7 +568,7 @@ public class CommandRouter
     {
         if (s == 0)
         {
-            r = g = b = (int)(l * 255);
+            r = g = b = (int)Math.Round(l * 255);
             return;
         }
 
@@ -624,9 +576,9 @@ public class CommandRouter
         double p = 2 * l - q;
         double hNorm = h / 360.0;
 
-        r = (int)(HueToRgb(p, q, hNorm + 1.0 / 3) * 255);
-        g = (int)(HueToRgb(p, q, hNorm) * 255);
-        b = (int)(HueToRgb(p, q, hNorm - 1.0 / 3) * 255);
+        r = (int)Math.Round(HueToRgb(p, q, hNorm + 1.0 / 3) * 255);
+        g = (int)Math.Round(HueToRgb(p, q, hNorm) * 255);
+        b = (int)Math.Round(HueToRgb(p, q, hNorm - 1.0 / 3) * 255);
     }
 
     private double HueToRgb(double p, double q, double t)
