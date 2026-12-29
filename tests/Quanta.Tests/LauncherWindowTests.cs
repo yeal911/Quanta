@@ -70,7 +70,7 @@ public sealed class LauncherWindowTests
         Assert.Equal(new[] { "g", "gh", "git" }, list.Items.Cast<SearchResult>().Select(r => r.Id));
         vm.SelectNextCommand.Execute(null);
         Assert.Equal("gh", vm.GetTabAction().Keyword);
-        engine.Late.SetResult([Row("file"), Row("g"), Row("gh"), Row("git")]);
+        engine.Late.SetResult([Row("gitlab"), Row("g"), Row("gh"), Row("git")]);
         await WaitUntil(() => !vm.IsLoading);
         Assert.Equal(2, list.SelectedIndex);
         Assert.Equal("gh", vm.SelectedResult?.Id);
@@ -105,7 +105,7 @@ public sealed class LauncherWindowTests
         {
             app.Resources.MergedDictionaries[0] = Resources("Themes/" + theme + "Theme");
             main.UpdateThemeIcon(theme == "Dark");
-            Capture(main, 540, 360, path, theme + "-launcher");
+            Capture(main, 540, 326, path, theme + "-launcher");
             if (string.IsNullOrEmpty(path)) continue;
             var settings = new CommandSettingsWindow();
             settings.Commands.Clear();
@@ -113,12 +113,21 @@ public sealed class LauncherWindowTests
             ((Grid)settings.FindName("PanelGeneral")).Visibility = Visibility.Collapsed;
             ((Grid)settings.FindName("PanelCommands")).Visibility = Visibility.Visible;
             Capture(settings, 940, 590, path, theme + "-commands");
+            Assert.Equal(Visibility.Collapsed, ((TextBlock)settings.FindName("AutoSaveIndicator")).Visibility);
+            Assert.True(((DataGrid)settings.FindName("CommandsGrid")).Columns[3].ActualWidth >= 200);
             var overlay = new RecordingOverlayWindow(recorder, "");
             overlay.ApplyLocalization();
             ((FrameworkElement)overlay.FindName("LoadingOverlay")).Visibility = Visibility.Collapsed;
             ((FrameworkElement)overlay.FindName("MainContent")).Opacity = 1;
             ((TextBlock)overlay.FindName("InfoTextBlock")).Text = "02:14 | 1.05 MB";
             ((ProgressBar)overlay.FindName("Level")).Value = .58;
+            var recording = Path.Combine(AppContext.BaseDirectory, "Resources", "imgs", "recording.gif");
+            if (File.Exists(recording))
+                ((Image)overlay.FindName("RecordingIcon")).Source = new BitmapImage(new Uri(recording));
+            ((Border)overlay.FindName("DeviceInfoBorder")).Visibility = Visibility.Visible;
+            var device = (TextBlock)overlay.FindName("MicDeviceText");
+            device.Text = "Mic · USB Audio";
+            device.Visibility = Visibility.Visible;
             Capture(overlay, 238, 228, path, theme + "-recording");
             overlay.Close();
         }
@@ -153,12 +162,12 @@ public sealed class LauncherWindowTests
 
     private static SearchResult Row(string key) => new()
     {
-        Id = key, Title = key, GroupLabel = key == "gh" ? "GitHub" : "Web",
+        Id = key, Title = key, GroupLabel = key == "gh" ? "Git" : "Web",
         Type = SearchResultType.CustomCommand, QueryMatch = "g",
         CommandConfig = new CommandConfig
         {
-            Keyword = key, Name = key == "gh" ? "GitHub" : key == "g" ? "Google" : key,
-            Path = "https://example.org/" + key + "?q={param}"
+            Keyword = key, Name = key switch { "g" => "Google", "gh" => "GitHub", "gitlab" => "GitLab", _ => "Git" },
+            Path = "https://" + (key == "gh" ? "github" : key == "g" ? "google" : key) + ".com/search?q={param}"
         }
     };
 

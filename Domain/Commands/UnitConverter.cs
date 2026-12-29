@@ -89,7 +89,6 @@ internal static class UnitConverter
         ["两"] = 0.05,
     };
 
-    // ── 速度（基准单位：米/秒）───────────────────────────────
     private static readonly Dictionary<string, double> _volume = new(StringComparer.OrdinalIgnoreCase)
     {
         ["l"] = 1, ["liter"] = 1, ["liters"] = 1, ["升"] = 1, ["ml"] = .001,

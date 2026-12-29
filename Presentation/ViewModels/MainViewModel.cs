@@ -146,8 +146,7 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<SearchResult> Results { get; } = new();
 
     /// <summary>
-    /// 带分组支持的结果视图，绑定到 ListBox.ItemsSource。
-    /// 当搜索结果包含多种类型时（命令/应用/文件/窗口）自动按 GroupLabel 分组显示。
+    /// 可见列表不再按类别重排，确保索引、选择和快捷键顺序一致。
     /// </summary>
     public ICollectionView ResultsView { get; }
 
@@ -165,7 +164,7 @@ public partial class MainViewModel : ObservableObject
     public event EventHandler? ExitRequested;
 
     /// <summary>
-    /// 构造函数，注入搜索引擎、使用追踪器、配置、热键管理等依赖。
+    /// 构造函数，注入搜索引擎、配置、热键管理等依赖。
     /// </summary>
     /// <param name="searchEngine">搜索引擎实例</param>
     /// <param name="configLoader">配置加载服务</param>
@@ -193,8 +192,7 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>
     /// 搜索文本变更时触发，通知 DisplayText 更新并执行异步搜索。
-    /// 参数模式下同步参数值（原 SearchBox.TextChanged 的职责）；
-    /// record 参数模式下 SearchText 由 CommandParam 推导，此处不同步以避免回环。
+    /// 参数模式通过 InputText 绑定独立输入，保留当前查询。
     /// </summary>
     partial void OnSearchTextChanged(string value)
     {

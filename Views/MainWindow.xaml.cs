@@ -77,6 +77,12 @@ public partial class MainWindow : Window, IMainWindowService
         _recordingService = recordingService;
 
         DataContext = _viewModel;
+        SearchBox.TextChanged += (_, _) =>
+        {
+            bool longText = SearchBox.Text.Length > 46 || SearchBox.Text.Contains('\n');
+            ExpandButton.Visibility = longText ? Visibility.Visible : Visibility.Collapsed;
+            if (!longText) SetExpanded(false);
+        };
         _viewModel.OpenSettings = () => OpenCommandSettings();
         _viewModel.ConfirmAction = cmd => ActionDialog.Confirm(this, cmd);
         _viewModel.StartRecording = StartRecordingFromResult;
@@ -147,7 +153,6 @@ public partial class MainWindow : Window, IMainWindowService
             System.Windows.Application.Current.Shutdown();
         };
 
-        // 当 IsParamMode 变为 false 时，还原 SearchBox 绑定（record 参数模式退出时使用）
         _windowHandle = new WindowInteropHelper(this).Handle;
 
         // 恢复上次保存的主题（Dark/Light）

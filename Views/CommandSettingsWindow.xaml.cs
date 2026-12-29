@@ -303,10 +303,16 @@ public partial class CommandSettingsWindow : Window
         FileSearchRecursiveCheck.Content = LocalizationService.Get("FileSearchRecursive");
 
         PopulateLanguageComboBox();
-        PopulateRecordSourceCombo();
-        PopulateRecordFormatCombo();
-        PopulateRecordBitrateCombo();
-        PopulateRecordChannelsCombo();
+        _suppressRecordingEvents = true;
+        try
+        {
+            PopulateRecordSourceCombo();
+            PopulateRecordFormatCombo();
+            PopulateRecordBitrateCombo();
+            PopulateRecordChannelsCombo();
+            LoadRecordingSettings();
+        }
+        finally { _suppressRecordingEvents = false; }
 
         AddButton.Content = LocalizationService.Get("Add");
         DeleteButton.Content = LocalizationService.Get("Delete");

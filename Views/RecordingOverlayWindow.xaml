@@ -20,9 +20,9 @@
         <!-- 加载层：半透明背景 + 文字 -->
         <Border x:Name="LoadingOverlay" Background="{DynamicResource OverlayLoadingBackground}" CornerRadius="6" Height="25">
             <TextBlock x:Name="LoadingText"
-                       Foreground="White"
+                       Foreground="{DynamicResource OverlayText}"
                        FontSize="12"
-                       FontFamily="微软雅黑"
+                       FontFamily="Segoe UI, Microsoft YaHei UI"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"/>
         </Border>
@@ -51,8 +51,8 @@
             </Image.RenderTransform>
         </Image>
 
-        <!-- 统一控制面板：外层灰色半透明容器，宽度由内容决定（5×按钮自然撑开） -->
-        <Border Background="{DynamicResource OverlayPanelBackground}" CornerRadius="6" Padding="4,4"
+        <!-- 录音控制面板 -->
+        <Border Background="{DynamicResource OverlayPanelBackground}" BorderBrush="{DynamicResource WindowBorder}" BorderThickness="1" CornerRadius="12" Padding="8"
                 HorizontalAlignment="Center">
             <StackPanel>
 
@@ -60,94 +60,31 @@
                 <Border Background="{DynamicResource OverlayPanelInnerBackground}" CornerRadius="3" Padding="1,1" Margin="0,0,0,3"
                         HorizontalAlignment="Center" Width="202">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <Button x:Name="PauseButton" AutomationProperties.Name="{Binding ToolTip.Content, RelativeSource={RelativeSource Self}}" Width="38" Height="34" Padding="0" Margin="0.2,0,0.2,0"
-                                FocusVisualStyle="{StaticResource FocusRing}" Click="PauseButton_Click" IsEnabled="False">
+                        <StackPanel.Resources>
+                            <Style TargetType="Button" BasedOn="{StaticResource QuietAction}">
+                                <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+                                <Setter Property="FontSize" Value="16"/>
+                                <Setter Property="Padding" Value="4"/>
+                                <Setter Property="Width" Value="42"/>
+                                <Setter Property="Height" Value="34"/>
+                                <Setter Property="Margin" Value="3,0"/>
+                                <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip.Content, RelativeSource={RelativeSource Self}}"/>
+                            </Style>
+                        </StackPanel.Resources>
+                        <Button x:Name="PauseButton" Content="&#xE769;" Click="PauseButton_Click">
                             <Button.ToolTip><ToolTip x:Name="PauseTooltip"/></Button.ToolTip>
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                    <Border Background="Transparent" HorizontalAlignment="Center" VerticalAlignment="Stretch">
-                                        <Image x:Name="PauseImage" Width="16" Height="16" Opacity="0.85"
-                                               RenderOptions.BitmapScalingMode="HighQuality"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="PauseImage" Property="Opacity" Value="1.0"/></Trigger>
-                                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="PauseImage" Property="Opacity" Value="0.5"/></Trigger>
-                                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="PauseImage" Property="Opacity" Value="0.25"/></Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Button.Template>
                         </Button>
-                        <Button x:Name="ResumeButton" AutomationProperties.Name="{Binding ToolTip.Content, RelativeSource={RelativeSource Self}}" Visibility="Collapsed" Width="38" Height="34" Padding="0" Margin="0.2,0,0.2,0"
-                                FocusVisualStyle="{StaticResource FocusRing}" Click="ResumeButton_Click" IsEnabled="False">
+                        <Button x:Name="ResumeButton" Content="&#xE768;" Click="ResumeButton_Click" Visibility="Collapsed">
                             <Button.ToolTip><ToolTip x:Name="ResumeTooltip"/></Button.ToolTip>
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                    <Border Background="Transparent" HorizontalAlignment="Center" VerticalAlignment="Stretch">
-                                        <Image x:Name="ResumeImage" Width="16" Height="16" Opacity="0.85"
-                                               RenderOptions.BitmapScalingMode="HighQuality"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ResumeImage" Property="Opacity" Value="1.0"/></Trigger>
-                                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="ResumeImage" Property="Opacity" Value="0.5"/></Trigger>
-                                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="ResumeImage" Property="Opacity" Value="0.25"/></Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Button.Template>
                         </Button>
-                        <Button x:Name="StopButton" AutomationProperties.Name="{Binding ToolTip.Content, RelativeSource={RelativeSource Self}}" Width="38" Height="34" Padding="0" Margin="0.2,0,0.2,0"
-                                FocusVisualStyle="{StaticResource FocusRing}" Click="StopButton_Click" IsEnabled="False">
+                        <Button x:Name="StopButton" Content="&#xE71A;" Click="StopButton_Click" Foreground="{DynamicResource AccentRedText}">
                             <Button.ToolTip><ToolTip x:Name="StopTooltip"/></Button.ToolTip>
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                    <Border Background="Transparent" HorizontalAlignment="Center" VerticalAlignment="Stretch">
-                                        <Image x:Name="StopImage" Width="16" Height="16" Opacity="0.85"
-                                               RenderOptions.BitmapScalingMode="HighQuality"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="StopImage" Property="Opacity" Value="1.0"/></Trigger>
-                                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="StopImage" Property="Opacity" Value="0.5"/></Trigger>
-                                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="StopImage" Property="Opacity" Value="0.25"/></Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Button.Template>
                         </Button>
-                        <Button x:Name="DropButton" AutomationProperties.Name="{Binding ToolTip.Content, RelativeSource={RelativeSource Self}}" Width="38" Height="34" Padding="0" Margin="0.2,0,0.2,0"
-                                FocusVisualStyle="{StaticResource FocusRing}" Click="DropButton_Click" IsEnabled="False">
+                        <Button x:Name="DropButton" Content="&#xE74D;" Click="DropButton_Click">
                             <Button.ToolTip><ToolTip x:Name="DropTooltip"/></Button.ToolTip>
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                    <Border Background="Transparent" HorizontalAlignment="Center" VerticalAlignment="Stretch">
-                                        <Image x:Name="DropImage" Width="16" Height="16" Opacity="0.85"
-                                               RenderOptions.BitmapScalingMode="HighQuality"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="DropImage" Property="Opacity" Value="1.0"/></Trigger>
-                                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="DropImage" Property="Opacity" Value="0.5"/></Trigger>
-                                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="DropImage" Property="Opacity" Value="0.25"/></Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Button.Template>
                         </Button>
-                        <Button x:Name="HideButton" AutomationProperties.Name="{Binding ToolTip.Content, RelativeSource={RelativeSource Self}}" Width="38" Height="34" Padding="0" Margin="0.2,0,0.2,0"
-                                FocusVisualStyle="{StaticResource FocusRing}" Click="HideButton_Click">
+                        <Button x:Name="HideButton" Content="&#xE921;" Click="HideButton_Click">
                             <Button.ToolTip><ToolTip x:Name="HideTooltip"/></Button.ToolTip>
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                    <Border Background="Transparent" HorizontalAlignment="Center" VerticalAlignment="Stretch">
-                                        <Image x:Name="HideImage" Width="16" Height="16" Opacity="0.85"
-                                               RenderOptions.BitmapScalingMode="HighQuality"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="HideImage" Property="Opacity" Value="1.0"/></Trigger>
-                                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="HideImage" Property="Opacity" Value="0.5"/></Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Button.Template>
                         </Button>
                     </StackPanel>
                 </Border>
@@ -158,7 +95,7 @@
                         HorizontalAlignment="Center" Width="202">
                     <Border.ToolTip><ToolTip x:Name="InfoTooltip"/></Border.ToolTip>
                     <TextBlock x:Name="InfoTextBlock" Text="00:00 | 0 KB"
-                               Foreground="{DynamicResource OverlayText}" FontSize="16" FontFamily="Consolas"
+                               Foreground="{DynamicResource OverlayText}" FontSize="17" FontWeight="SemiBold" FontFamily="Consolas"
                                TextAlignment="Center" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                 </Border>
 
@@ -170,11 +107,11 @@
                         HorizontalAlignment="Center" Width="202">
                     <StackPanel>
                         <TextBlock x:Name="MicDeviceText"
-                                   Foreground="{DynamicResource OverlayText}" FontSize="12" FontFamily="Consolas"
+                                   Foreground="{DynamicResource OverlayText}" FontSize="12" FontFamily="Segoe UI, Microsoft YaHei UI"
                                    TextTrimming="CharacterEllipsis" TextAlignment="Left"
                                    HorizontalAlignment="Stretch" Visibility="Collapsed"/>
                         <TextBlock x:Name="SpeakerDeviceText"
-                                   Foreground="{DynamicResource OverlayText}" FontSize="12" FontFamily="Consolas"
+                                   Foreground="{DynamicResource OverlayText}" FontSize="12" FontFamily="Segoe UI, Microsoft YaHei UI"
                                    TextTrimming="CharacterEllipsis" TextAlignment="Left"
                                    HorizontalAlignment="Stretch" Visibility="Collapsed"/>
                     </StackPanel>

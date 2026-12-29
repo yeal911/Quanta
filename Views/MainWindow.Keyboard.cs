@@ -11,6 +11,12 @@ public partial class MainWindow
 {
     private async void Window_PreviewKeyDown(object sender, WpfKeyEventArgs e)
     {
+        if (e.Key == Key.E && Keyboard.Modifiers == ModifierKeys.Control && ExpandButton.IsVisible)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) Expand_Click(sender, e);
+            return;
+        }
         if (e.Key == Key.OemComma && Keyboard.Modifiers == ModifierKeys.Control)
         {
             e.Handled = true;
@@ -66,6 +72,19 @@ public partial class MainWindow
                 if (!e.IsRepeat) _viewModel.DeleteHistoryItem();
                 break;
         }
+    }
+
+    private void Expand_Click(object sender, RoutedEventArgs e)
+    {
+        SetExpanded(SearchBox.MaxLines == 4);
+        SearchBox.Focus();
+    }
+
+    private void SetExpanded(bool expanded)
+    {
+        SearchBox.MaxLines = expanded ? 12 : 4;
+        SearchBox.MaxHeight = expanded ? 288 : 106;
+        ExpandButton.Content = expanded ? "\uE73F" : "\uE740";
     }
 
     private void ResultsList_SelectionChanged(object sender, SelectionChangedEventArgs e)

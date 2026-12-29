@@ -61,7 +61,7 @@
                 <TextBlock Text="{Binding RecordData.OutputFileName}" Style="{StaticResource Meta}" ToolTip="{Binding RecordData.OutputFileName}"/>
                 <WrapPanel Margin="0,9,0,2">
                     <WrapPanel.Resources>
-                        <Style TargetType="ComboBox">
+                        <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
                             <Setter Property="Margin" Value="0,0,6,4"/>
                             <Setter Property="Height" Value="32"/>
                             <Setter Property="Padding" Value="6,5"/>
@@ -99,7 +99,7 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <Grid MinHeight="52" Margin="4,0" FlowDirection="LeftToRight">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="40"/><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="40"/><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <Button x:Name="SearchIcon" Content="&#xE721;" Style="{StaticResource IconButton}" Foreground="{DynamicResource AccentBlueText}"
                         Click="SearchIcon_Click" PreviewMouseRightButtonDown="SearchIcon_RightClick">
@@ -118,10 +118,12 @@
                          TextWrapping="Wrap" MaxLines="4" MaxHeight="106" VerticalScrollBarVisibility="Auto"
                          VerticalContentAlignment="Center" AutomationProperties.Name="{Binding PlaceholderText}"
                          AcceptsReturn="True" VerticalAlignment="Center"/>
-                <Button x:Name="ThemeToggleButton" Grid.Column="3" Style="{StaticResource IconButton}" Command="{Binding ToggleThemeCommand}" PreviewMouseRightButtonDown="ThemeToggleButton_RightClick">
+                <Button x:Name="ExpandButton" Grid.Column="3" Style="{StaticResource IconButton}" Content="&#xE740;"
+                        Visibility="Collapsed" Click="Expand_Click" ToolTip="Ctrl+E" AutomationProperties.AcceleratorKey="Ctrl+E"/>
+                <Button x:Name="ThemeToggleButton" Grid.Column="4" Style="{StaticResource IconButton}" Command="{Binding ToggleThemeCommand}" PreviewMouseRightButtonDown="ThemeToggleButton_RightClick">
                     <TextBlock x:Name="ThemeIcon" Text="&#xE708;"/>
                 </Button>
-                <Button x:Name="SettingsButton" Grid.Column="4" Style="{StaticResource IconButton}" Content="&#xE713;" Click="OpenCommandSettings" AutomationProperties.AcceleratorKey="Ctrl+,"/>
+                <Button x:Name="SettingsButton" Grid.Column="5" Style="{StaticResource IconButton}" Content="&#xE713;" Click="OpenCommandSettings" AutomationProperties.AcceleratorKey="Ctrl+,"/>
             </Grid>
             <ProgressBar VerticalAlignment="Bottom" Height="2" IsIndeterminate="True" BorderThickness="0" Foreground="{DynamicResource AccentBlueText}"
                          Visibility="{Binding IsLoading, Converter={StaticResource VisibleWhen}}"/>
