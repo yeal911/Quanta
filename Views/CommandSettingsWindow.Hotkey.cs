@@ -38,19 +38,12 @@ public partial class CommandSettingsWindow
     /// </summary>
     private void HotkeyTextBox_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        _currentHotkey = "";
-        HotkeyTextBox.Text = "";
-        var config = ConfigLoader.Load();
-        config.Hotkey = new HotkeyConfig { Modifier = "", Key = "" };
-        ConfigLoader.Save(config);
-        ShowAutoSaveToast();
+        TryApplyHotkey(new HotkeyConfig { Modifier = "", Key = "" });
     }
 
-    /// <summary>
-    /// 快捷键输入框键盘按下预处理事件。
-    /// 捕获修饰键 + 主键的组合，格式化后显示并自动保存。
-    /// 忽略单独的修饰键按下。
-    /// </summary>
+    private void HotkeyTextBox_LostFocus(object sender, RoutedEventArgs e) =>
+        HotkeyTextBox.Text = string.IsNullOrEmpty(_currentHotkey) ? LocalizationService.Get("HotkeyPress") : _currentHotkey;
+
     private void HotkeyTextBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         e.Handled = true;
@@ -58,6 +51,8 @@ public partial class CommandSettingsWindow
         var modifiers = Keyboard.Modifiers;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
 
+        if (key == Key.Tab) { e.Handled = false; return; }
+        if (key == Key.Escape) { HotkeyTextBox_LostFocus(sender, e); Keyboard.ClearFocus(); return; }
         if (modifiers == ModifierKeys.None)
         {
             HotkeyTextBox.Text = LocalizationService.Get("HotkeyPress");
@@ -78,7 +73,7 @@ public partial class CommandSettingsWindow
         if (modifiers.HasFlag(ModifierKeys.Shift)) modifierStr += "Shift+";
         if (modifiers.HasFlag(ModifierKeys.Windows)) modifierStr += "Win+";
 
-        string keyStr = key.ToString();
+        string keyStr = key >= Key.D0 && key <= Key.D9 ? (key - Key.D0).ToString() : key.ToString();
 
         // 无法注册的按键（如无法映射为虚拟键码的键）给出提示，不做静默回退
         if (!HotkeyManager.IsSupportedKey(keyStr))
@@ -88,42 +83,27 @@ public partial class CommandSettingsWindow
             return;
         }
 
-        _currentHotkey = modifierStr + keyStr;
-        HotkeyTextBox.Text = _currentHotkey;
-
-        SaveHotkey();
+        TryApplyHotkey(new HotkeyConfig { Modifier = modifierStr.TrimEnd('+'), Key = keyStr });
     }
 
-    /// <summary>
-    /// 保存当前配置的快捷键到配置文件。
-    /// 解析快捷键字符串，累加多个修饰键（Ctrl/Alt/Shift/Win 可组合）后写入配置。
-    /// </summary>
-    private void SaveHotkey()
+    private void TryApplyHotkey(HotkeyConfig next)
     {
-        if (string.IsNullOrEmpty(_currentHotkey) || _currentHotkey == LocalizationService.Get("HotkeyPress"))
-            return;
-
-        var config = ConfigLoader.Load();
-        var parts = _currentHotkey.Split('+');
-        var modifierParts = new List<string>();
-        string key = "";
-
-        foreach (var part in parts)
+        if (Owner is not MainWindow main) return;
+        var config = ConfigLoader.Draft();
+        config.Hotkey = next;
+        bool attempted = false;
+        bool applied = main.TryChangeHotkey(next, () =>
         {
-            if (part == "Ctrl" || part == "Alt" || part == "Shift" || part == "Win")
-            {
-                // 累加修饰键而非覆盖，保证 Ctrl+Shift+P 之类组合完整保存
-                if (!modifierParts.Contains(part))
-                    modifierParts.Add(part);
-            }
-            else
-            {
-                key = part;
-            }
+            attempted = true;
+            return ConfigLoader.TrySave(config);
+        });
+        if (applied)
+        {
+            _currentHotkey = FormatHotkey(next.Modifier, next.Key);
+            HotkeyStatus.Text = "";
+            ShowAutoSaveToast();
         }
-
-        string modifier = string.Join("+", modifierParts);
-        config.Hotkey = new HotkeyConfig { Modifier = modifier, Key = key };
-        ConfigLoader.Save(config);
+        else HotkeyStatus.Text = LocalizationService.Get(attempted ? "ConfigSaveFailed" : "HotkeyRegisterFailed");
+        HotkeyTextBox_LostFocus(this, new RoutedEventArgs());
     }
 }

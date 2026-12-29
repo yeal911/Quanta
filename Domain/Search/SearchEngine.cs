@@ -555,9 +555,7 @@ public class SearchEngine
             {
                 if (mainWindow is Views.MainWindow mw)
                 {
-                    var config = ConfigLoader.Load();
                     mw.RefreshLocalization();
-                    mw.ApplyTheme(config.Theme?.Equals("Dark", StringComparison.OrdinalIgnoreCase) ?? false);
                 }
             });
             ToastService.Instance.ShowSuccess(LocalizationService.Get("LanguageChanged"));

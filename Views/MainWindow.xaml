@@ -30,8 +30,10 @@
                     <ColumnDefinition Width="34"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="60"/>
                 </Grid.ColumnDefinitions>
                 <Grid Width="22" HorizontalAlignment="Left">
-                    <TextBlock x:Name="Symbol" Visibility="Hidden" Text="{Binding Symbol}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                               VerticalAlignment="Center" FontSize="19" Foreground="{DynamicResource AccentBlueText}"/>
+                    <TextBlock x:Name="Symbol" Text="{Binding Symbol}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                               VerticalAlignment="Center" FontSize="19" Foreground="{DynamicResource AccentBlueText}">
+                        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Hidden"/></Style></TextBlock.Style>
+                    </TextBlock>
                     <Image x:Name="AppIcon" Width="22" Height="22" RenderOptions.BitmapScalingMode="HighQuality"
                            Loaded="AppIcon_Loaded" DataContextChanged="AppIcon_Changed"/>
                 </Grid>

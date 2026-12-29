@@ -452,39 +452,25 @@ public partial class MainViewModel : ObservableObject
     public void ApplyInitialTheme()
     {
         var config = _configLoader.Load();
-        IsDarkTheme = config.Theme?.Equals("Dark", StringComparison.OrdinalIgnoreCase) ?? false;
-        ThemeService.ApplyTheme(IsDarkTheme ? "Dark" : "Light");
-        ToastService.Instance.SetTheme(IsDarkTheme);
+        ApplyTheme(ThemeService.IsDark(config.Theme));
     }
 
-    /// <summary>
-    /// 切换明暗主题，并应用主题到应用程序，持久化到配置文件。
-    /// </summary>
+    public void ApplyTheme(bool dark)
+    {
+        IsDarkTheme = dark;
+        ThemeService.ApplyTheme(dark ? "Dark" : "Light");
+        ToastService.Instance.SetTheme(dark);
+        ThemeChanged?.Invoke(this, dark);
+    }
+
     [RelayCommand]
     private void ToggleTheme()
     {
-        IsDarkTheme = !IsDarkTheme;
-
-        // 应用主题
-        ThemeService.ApplyTheme(IsDarkTheme ? "Dark" : "Light");
-        ToastService.Instance.SetTheme(IsDarkTheme);
-
-        // 持久化配置
-        var config = _configLoader.Load();
-        config.Theme = IsDarkTheme ? "Dark" : "Light";
-        _configLoader.Save(config);
-
-        // 触发事件通知视图层更新（如图标）
-        ThemeChanged?.Invoke(this, IsDarkTheme);
+        var config = Infrastructure.Storage.ConfigLoader.Draft();
+        config.Theme = IsDarkTheme ? "Light" : "Dark";
+        if (Infrastructure.Storage.ConfigLoader.TrySave(config)) ApplyTheme(!IsDarkTheme);
     }
 
-    // ── 热键 ─────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// 初始化全局热键：绑定窗口句柄并按当前配置注册，同时刷新占位符文本。
-    /// </summary>
-    /// <param name="windowHandle">主窗口句柄（由视图层提供）</param>
-    /// <returns>注册成功返回 true；冲突或配置无法解析返回 false</returns>
     public bool InitializeHotkey(IntPtr windowHandle)
     {
         var config = _configLoader.Load();
@@ -503,25 +489,17 @@ public partial class MainViewModel : ObservableObject
     /// 设置窗口关闭后重新加载配置并重注册热键（热键可能被用户修改）。
     /// </summary>
     /// <returns>重注册成功返回 true</returns>
-    public bool ReregisterHotkey()
+    public void SetHotkey(HotkeyConfig config)
     {
-        var config = _configLoader.Load();
-        _hotkeyConfig = config.Hotkey;
-
-        var registered = _hotkeyManager.Reregister(config.Hotkey);
-
+        _hotkeyConfig = config;
         UpdatePlaceholderText();
-        return registered;
     }
 
-    /// <summary>
-    /// 根据当前热键配置与界面语言刷新搜索框占位符文本。
-    /// </summary>
     private void UpdatePlaceholderText()
     {
         var hotkey = _hotkeyConfig;
         var hotkeyStr = hotkey == null ? "" : $"{hotkey.Modifier}+{hotkey.Key}";
-        PlaceholderText = LocalizationService.Get("SearchPlaceholder") + " | " + hotkeyStr;
+        PlaceholderText = LocalizationService.Get("SearchPlaceholder") + (string.IsNullOrEmpty(hotkey?.Key) ? "" : "    ·    " + hotkeyStr);
     }
 
     // ── 语言 / 关于 / 退出 ───────────────────────────────────────────

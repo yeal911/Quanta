@@ -21,6 +21,21 @@ public partial class MainWindow
     /// <summary>是否处于暗色主题（实现 IMainWindowService）</summary>
     public bool IsDarkTheme => _viewModel.IsDarkTheme;
 
+    internal bool TryChangeHotkey(Core.Config.HotkeyConfig next, Func<bool> persist)
+    {
+        if (!_hotkeyManager.TryChange(next, persist)) return false;
+        _viewModel.SetHotkey(next);
+        return true;
+    }
+
+    private void SystemPreferenceChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (Infrastructure.Storage.ConfigLoader.Load().Theme == "System") _viewModel.ApplyInitialTheme();
+        });
+    }
+
     /// <summary>切换主题（实现 IMainWindowService，委托给 ViewModel）</summary>
     public void ToggleTheme()
     {
@@ -42,8 +57,7 @@ public partial class MainWindow
     /// </summary>
     public void ApplyTheme(bool isDark)
     {
-        ThemeService.ApplyTheme(isDark ? "Dark" : "Light");
-        UpdateThemeIcon(isDark);
+        _viewModel.ApplyTheme(isDark);
     }
 
     /// <summary>

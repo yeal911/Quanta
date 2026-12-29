@@ -28,13 +28,13 @@ public partial class CommandSettingsWindow
     /// </summary>
     private void SaveExchangeRateSettings(bool showToast = false)
     {
-        var config = ConfigLoader.Load();
+        var config = ConfigLoader.Draft();
         if (config.ExchangeRateSettings == null)
             config.ExchangeRateSettings = new ExchangeRateSettings();
         config.ExchangeRateSettings.ApiKey = ExchangeRateApiKeyBox.Text.Trim();
         if (int.TryParse(ExchangeRateCacheHoursBox.Text.Trim(), out int hours) && hours >= 1)
             config.ExchangeRateSettings.CacheMinutes = hours * 60;
-        ConfigLoader.Save(config);
+        if (!ConfigLoader.TrySave(config)) return;
 
         if (showToast)
             ShowAutoSaveToast();

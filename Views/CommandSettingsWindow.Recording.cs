@@ -88,13 +88,13 @@ public partial class CommandSettingsWindow
 
     private void SaveRecordingSettings(bool showToast = false)
     {
-        var config = ConfigLoader.Load();
+        var config = ConfigLoader.Draft();
         config.RecordingSettings.Source = GetComboTag(RecordSourceCombo) ?? "Mic";
         config.RecordingSettings.Format = GetComboTag(RecordFormatCombo) ?? "m4a";
         config.RecordingSettings.Bitrate = int.TryParse(GetComboTag(RecordBitrateCombo), out int br) ? br : 32;
         config.RecordingSettings.Channels = int.TryParse(GetComboTag(RecordChannelsCombo), out int ch) ? ch : 1;
         config.RecordingSettings.OutputPath = RecordOutputPathBox.Text.Trim();
-        ConfigLoader.Save(config);
+        if (!ConfigLoader.TrySave(config)) return;
 
         if (showToast)
             ShowAutoSaveToast();

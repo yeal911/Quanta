@@ -93,13 +93,18 @@ public partial class CommandSettingsWindow : Window
         LoadFileSearchSettings();
         SelectMenu("MenuCommands");
 
+        if (Infrastructure.Storage.ConfigLoader.Load().AppSettings.ReduceMotion || !SystemParameters.ClientAreaAnimation)
+        {
+            RootBorder.Opacity = 1;
+            return;
+        }
         RootBorder.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
         var scaleTransform = new System.Windows.Media.ScaleTransform(1, 1);
         RootBorder.RenderTransform = scaleTransform;
 
         RootBorder.Opacity = 0;
         var fadeIn = new System.Windows.Media.Animation.DoubleAnimation { From = 0, To = 1, Duration = System.TimeSpan.FromMilliseconds(100) };
-        var scaleIn = new System.Windows.Media.Animation.DoubleAnimation { From = 0.9, To = 1, Duration = System.TimeSpan.FromMilliseconds(100) };
+        var scaleIn = new System.Windows.Media.Animation.DoubleAnimation { From = 0.98, To = 1, Duration = System.TimeSpan.FromMilliseconds(100) };
 
         scaleTransform.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, scaleIn);
         scaleTransform.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, scaleIn);
@@ -116,6 +121,11 @@ public partial class CommandSettingsWindow : Window
     /// <summary>窗口键盘按下事件处理，按 Esc 键关闭窗口。</summary>
     private void Window_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
+        if (e.Key == System.Windows.Input.Key.S && Keyboard.Modifiers == ModifierKeys.Control && PanelCommands.IsVisible)
+        {
+            SaveCommand_Click(sender, e);
+            e.Handled = true;
+        }
         if (e.Key == System.Windows.Input.Key.Escape)
             Close();
     }
@@ -195,26 +205,11 @@ public partial class CommandSettingsWindow : Window
                 break;
         }
 
-        if (targetPanel != null)
-        {
-            if (currentPanel != null)
-            {
-                var fadeOut = new System.Windows.Media.Animation.DoubleAnimation(1, 0, System.TimeSpan.FromMilliseconds(80));
-                fadeOut.Completed += (s, e) =>
-                {
-                    targetPanel.Opacity = 0;
-                    targetPanel.Visibility = Visibility.Visible;
-                    var fadeIn = new System.Windows.Media.Animation.DoubleAnimation(0, 1, System.TimeSpan.FromMilliseconds(120));
-                    targetPanel.BeginAnimation(UIElement.OpacityProperty, fadeIn);
-                };
-                currentPanel.BeginAnimation(UIElement.OpacityProperty, fadeOut);
-            }
-            else
-            {
-                targetPanel.Visibility = Visibility.Visible;
-                targetPanel.Opacity = 1;
-            }
-        }
+        if (targetPanel == null) return;
+        targetPanel.Visibility = Visibility.Visible;
+        if (SystemParameters.ClientAreaAnimation && !Infrastructure.Storage.ConfigLoader.Load().AppSettings.ReduceMotion)
+            targetPanel.BeginAnimation(UIElement.OpacityProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(.75, 1, TimeSpan.FromMilliseconds(100)));
     }
 
     // ── 本地化 ────────────────────────────────────────────────────────
@@ -278,8 +273,8 @@ public partial class CommandSettingsWindow : Window
         ExchangeRateCacheHint.Text = LocalizationService.Get("ExchangeRateCacheHint");
 
         HotkeyLabel.Text = LocalizationService.Get("Hotkey");
-        ImportButton.Content = LocalizationService.Get("ImportCommand");
-        ExportButton.Content = LocalizationService.Get("ExportCommand");
+        ImportButton.Header = LocalizationService.Get("ImportCommand");
+        ExportButton.Header = LocalizationService.Get("ExportCommand");
         StartWithWindowsCheck.Content = LocalizationService.Get("StartWithWindows");
         DarkThemeCheck.Content = LocalizationService.Get("DarkTheme");
         MaxResultsLabel.Text = LocalizationService.Get("MaxResults");
@@ -315,7 +310,24 @@ public partial class CommandSettingsWindow : Window
 
         AddButton.Content = LocalizationService.Get("Add");
         DeleteButton.Content = LocalizationService.Get("Delete");
-        TestButton.Content = LocalizationService.Get("TestCommand");
+        TestButton.Content = LocalizationService.Get("Preview");
+        UndoButton.Content = LocalizationService.Get("Undo");
+        MoreButton.ToolTip = $"{ImportButton.Header} / {ExportButton.Header}";
+        ArgumentsColumn.Header = LocalizationService.Get("Arguments");
+        PinColumn.Header = LocalizationService.Get("Pin");
+        AliasesColumn.Header = LocalizationService.Get("Aliases");
+        CloseButton.ToolTip = LocalizationService.Get("Cancel");
+        SystemThemeCheck.Content = LocalizationService.Get("SystemTheme");
+        ReduceMotionCheck.Content = LocalizationService.Get("ReduceMotion");
+        StartMenuCheck.Content = LocalizationService.Get("IndexStart");
+        InitialsCheck.Content = LocalizationService.Get("Initials");
+        ClipboardSection.Text = LocalizationService.Get("GroupClip");
+        PauseHistory.Content = LocalizationService.Get("PauseHistory");
+        ProtectHistory.Content = LocalizationService.Get("ProtectHistory");
+        RetentionLabel.Text = LocalizationService.Get("Retention");
+        ClearHistory.Content = LocalizationService.Get("ClearHistory");
+        HotkeyTextBox.ToolTip = LocalizationService.Get("ClearHotkey");
+        UpdateHistoryInfo();
         SaveButton.Content = LocalizationService.Get("Save");
         KeywordColumn.Header = LocalizationService.Get("Keyword");
         NameColumn.Header = LocalizationService.Get("Name");

@@ -74,6 +74,7 @@ public class HotkeyConfig
 /// </summary>
 public class CommandConfig
 {
+    public CommandConfig Copy() => (CommandConfig)MemberwiseClone();
     /// <summary>命令唯一标识符（GUID）</summary>
     [JsonPropertyName("Id")] public string Id { get; set; } = Guid.NewGuid().ToString();
 

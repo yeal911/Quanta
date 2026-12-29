@@ -276,7 +276,12 @@ public static class ConfigLoader
     /// 同时更新内存缓存。保存失败时记录 Error 日志并通过 Toast 提示一次。
     /// </summary>
     /// <param name="config">要保存的应用配置对象</param>
-    public static void Save(AppConfig config)
+    public static void Save(AppConfig config) => TrySave(config);
+
+    public static AppConfig Draft() =>
+        JsonSerializer.Deserialize<AppConfig>(JsonSerializer.Serialize(Load(), JsonOptions), JsonOptions)!;
+
+    public static bool TrySave(AppConfig config)
     {
         try
         {
@@ -306,7 +311,10 @@ public static class ConfigLoader
         {
             Logger.Error($"Failed to save config: {ex.Message}", ex);
             NotifySaveFailed();
+            return false;
         }
+        ConfigChanged?.Invoke(null, config);
+        return true;
     }
 
     /// <summary>

@@ -91,6 +91,12 @@ public partial class MainWindow : Window, IMainWindowService
         // 订阅语言切换事件：无论从托盘、设置窗口还是搜索关键字切换语言，
         // 主窗口都即时刷新本地化文本与布局方向（ar-SA 为 RTL）
         LocalizationService.LanguageChanged += OnLanguageChanged;
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += SystemPreferenceChanged;
+        Closed += (_, _) =>
+        {
+            LocalizationService.LanguageChanged -= OnLanguageChanged;
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SystemPreferenceChanged;
+        };
     }
 
     /// <summary>
