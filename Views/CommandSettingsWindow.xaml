@@ -325,10 +325,6 @@
                                                Foreground="{DynamicResource SecondaryText}" VerticalAlignment="Center"/>
                                 </StackPanel>
 
-                                <CheckBox x:Name="SystemThemeCheck" Margin="0,0,0,12" Click="DarkThemeCheck_Changed"/>
-                            <CheckBox x:Name="ReduceMotionCheck" Margin="0,0,0,12" Click="PreferencesChanged"/>
-                            <CheckBox x:Name="StartMenuCheck" Margin="0,0,0,12" Click="PreferencesChanged"/>
-                            <CheckBox x:Name="InitialsCheck" Margin="0,0,0,12" Click="PreferencesChanged"/>
                             <!-- 最多显示结果数 -->
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,12">
                                     <TextBlock x:Name="FileSearchMaxResultsLabel" FontSize="12" FontFamily="Segoe UI, Microsoft YaHei UI"

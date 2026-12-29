@@ -448,7 +448,7 @@ public class CommandRouter
                 MatchScore = 1.0,
                 IconText = "💱",
                 Data = new CommandResult { Success = true, Output = rateResult.Amount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) },
-                AlternateCopy = rateResult.Result
+                AlternateCopy = $"{rateResult.Result} {toCurrency.ToUpperInvariant()}"
             };
         }
         else
