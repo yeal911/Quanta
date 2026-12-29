@@ -29,6 +29,7 @@ public class ExchangeRateResult
 
     /// <summary>转换结果（如 "¥736.50 CNY"）</summary>
     public string Result { get; set; } = string.Empty;
+    public double Amount { get; set; }
 
     /// <summary>1单位源货币对应的目标货币金额（如 "1 CNY = 0.1371 USD"）</summary>
     public string UnitRate { get; set; } = string.Empty;
@@ -614,7 +615,6 @@ internal class ExchangeRateApiResponse
 {
     [JsonPropertyName("result")]
     public string? Result { get; set; }
-    public double Amount { get; set; }
 
     [JsonPropertyName("base_code")]
     public string? BaseCode { get; set; }

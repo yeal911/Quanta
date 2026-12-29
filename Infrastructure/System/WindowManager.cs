@@ -182,7 +182,7 @@ public class WindowManager
             using var instance = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
             return true;
         }
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or global::System.ComponentModel.Win32Exception)
         {
             return false;
         }
