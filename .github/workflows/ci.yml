@@ -30,3 +30,15 @@ jobs:
 
       - name: Test
         run: dotnet test Quanta.sln -c Debug --no-build
+        env:
+          QUANTA_SNAPSHOT_DIR: ${{ runner.temp }}\quanta-snapshots
+
+      - name: Check theme resources and contrast
+        run: python -X utf8 scripts/check-theme-colors.py
+
+      - name: Upload launcher, commands and recording previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: quanta-wpf-previews
+          path: ${{ runner.temp }}\quanta-snapshots
+          if-no-files-found: error
