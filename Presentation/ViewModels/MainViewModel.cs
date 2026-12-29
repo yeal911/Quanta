@@ -44,10 +44,8 @@ public enum TabAction
 public partial class MainViewModel : ObservableObject
 {
     /// <summary>搜索引擎实例，负责执行搜索和命令</summary>
-    private readonly SearchEngine _searchEngine;
+    private readonly ILauncher _searchEngine;
 
-    /// <summary>使用频率追踪器，用于记录命令使用统计</summary>
-    private readonly UsageTracker _usageTracker;
 
     /// <summary>配置加载服务（DI 注入）</summary>
     private readonly IConfigLoader _configLoader;
@@ -153,8 +151,6 @@ public partial class MainViewModel : ObservableObject
     /// </summary>
     public ICollectionView ResultsView { get; }
 
-    /// <summary>公开搜索引擎实例，供视图层直接调用执行命令</summary>
-    public SearchEngine SearchEngine => _searchEngine;
 
     /// <summary>注册的全局热键被按下时触发（转发自 HotkeyManager），供视图层切换窗口可见性</summary>
     public event EventHandler? HotkeyPressed;
@@ -172,24 +168,20 @@ public partial class MainViewModel : ObservableObject
     /// 构造函数，注入搜索引擎、使用追踪器、配置、热键管理等依赖。
     /// </summary>
     /// <param name="searchEngine">搜索引擎实例</param>
-    /// <param name="usageTracker">使用频率追踪器</param>
     /// <param name="configLoader">配置加载服务</param>
     /// <param name="recordingService">录音服务</param>
     /// <param name="hotkeyManager">全局热键管理器</param>
     public MainViewModel(
-        SearchEngine searchEngine,
-        UsageTracker usageTracker,
+        ILauncher searchEngine,
         IConfigLoader configLoader,
         IRecordingService recordingService,
         IHotkeyManager hotkeyManager)
     {
         _searchEngine = searchEngine;
-        _usageTracker = usageTracker;
         _configLoader = configLoader;
         _recordingService = recordingService;
         _hotkeyManager = hotkeyManager;
 
-        // 构建带分组描述的结果视图（按 GroupLabel 分组，空 GroupLabel 归为同一组不显示标题）
         ResultsView = CollectionViewSource.GetDefaultView(Results);
 
 
@@ -435,8 +427,15 @@ public partial class MainViewModel : ObservableObject
         };
         if (value == null) return;
 
-        System.Windows.Clipboard.SetText(value);
-        ToastService.Instance.ShowInfo(LocalizationService.Get("ColorCopied", value));
+        try
+        {
+            System.Windows.Clipboard.SetText(value);
+            ToastService.Instance.ShowInfo(LocalizationService.Get("ColorCopied", value));
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            ToastService.Instance.ShowWarning(LocalizationService.Get("ActionFailed"));
+        }
     }
 
     // ── 主题 ─────────────────────────────────────────────────────────
@@ -541,6 +540,11 @@ public partial class MainViewModel : ObservableObject
                 ToastService.Instance.ShowInfo(LocalizationService.Get("RecordSaving"));
             if (await RecordingExit.CanExitAsync(_recordingService, ConfirmSaveAndExit ?? (() => false)))
                 ExitRequested?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Exit interrupted while saving", ex);
+            ToastService.Instance.ShowError(LocalizationService.Get("RecordSaveFailed"));
         }
         finally { _exitPending = false; }
     }

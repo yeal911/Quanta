@@ -46,7 +46,7 @@ public partial class CommandSettingsWindow : Window
     private bool _isDarkTheme;
 
     /// <summary>搜索引擎实例，用于执行"测试命令"功能；为 null 时禁用测试按钮</summary>
-    private readonly SearchEngine? _searchEngine;
+
 
     /// <summary>当前选中的菜单项</summary>
     private string _currentMenu = "General";
@@ -61,9 +61,9 @@ public partial class CommandSettingsWindow : Window
     /// 并设置命令列表的过滤视图。
     /// </summary>
     /// <param name="searchEngine">搜索引擎实例（可选），用于测试命令执行</param>
-    public CommandSettingsWindow(SearchEngine? searchEngine = null)
+    public CommandSettingsWindow()
     {
-        _searchEngine = searchEngine;
+
         Logger.Debug("Constructor started");
         InitializeComponent();
         LoadConfig();

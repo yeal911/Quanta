@@ -101,7 +101,7 @@ public partial class MainWindow
     {
         var existing = OwnedWindows.OfType<CommandSettingsWindow>().FirstOrDefault();
         if (existing != null) { existing.Activate(); return; }
-        var win = new CommandSettingsWindow(_viewModel.SearchEngine) { Owner = this };
+        var win = new CommandSettingsWindow() { Owner = this };
         win.SetDarkTheme(_viewModel.IsDarkTheme);
         win.ShowDialog();
         _viewModel.Refresh();

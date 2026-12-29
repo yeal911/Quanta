@@ -5,6 +5,7 @@
     <RootNamespace>Quanta.Tests</RootNamespace>
     <AssemblyName>Quanta.Tests</AssemblyName>
     <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <Platforms>x64</Platforms>

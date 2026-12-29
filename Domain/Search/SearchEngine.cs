@@ -64,7 +64,15 @@ internal static partial class SearchEngineHelper
 /// 负责统一调度各种搜索源（自定义命令、内置命令、命令路由等），
 /// 并对搜索结果进行评分排序，最终返回给用户界面展示。
 /// </summary>
-public class SearchEngine
+public interface ILauncher
+{
+    Task<List<SearchResult>> SearchAsync(string query, CancellationToken cancellationToken = default,
+        Action<List<SearchResult>>? publishLocal = null);
+    Task<bool> ExecuteResultAsync(SearchResult result, string param = "", string query = "",
+        bool alternate = false, Func<CommandConfig, bool>? confirm = null);
+}
+
+public class SearchEngine : ILauncher
 {
     /// <summary>
     /// 使用频率追踪器，用于记录和查询命令/文件的使用次数，辅助搜索结果排序
@@ -300,7 +308,8 @@ public class SearchEngine
             }
             local.AddRange(_commandRouter.GetTextCommandSuggestions(query));
         }
-        if (local.Count > 0) publishLocal?.Invoke(Rank(local));
+        if (local.Count > 0 && query.Length >= 2 && !local.Any(r => CommandPolicy.IsExact(r, query)))
+            publishLocal?.Invoke(Rank(local));
 
         bool explicitQr = keyword == "qr" && !string.IsNullOrWhiteSpace(argument);
         if (!explicitQr)
@@ -308,7 +317,8 @@ public class SearchEngine
             var tool = await _commandRouter.TryHandleCommandAsync(query, cancellationToken);
             if (tool != null)
             {
-                tool.GroupLabel = LocalizationService.Get(tool.Type == SearchResultType.Command ? "GroupCommand" : "GroupCalc");
+                if (string.IsNullOrEmpty(tool.GroupLabel) || tool.GroupLabel == "Command")
+                    tool.GroupLabel = LocalizationService.Get(tool.Type == SearchResultType.Command ? "GroupCommand" : "GroupCalc");
                 tool.Index = 1;
                 tool.Id = "tool:" + tool.Type;
                 // A configured keyword such as "abc" takes precedence over implicit hex input.
