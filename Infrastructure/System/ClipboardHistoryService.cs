@@ -1,139 +1,130 @@
-// ============================================================================
-// 文件名: ClipboardHistoryService.cs
-// 文件描述: 剪贴板历史服务（单例）。
-//           记录系统剪贴板的文本变化，提供关键字搜索和持久化到磁盘功能。
-// ============================================================================
-
 using System.IO;
+using System.Security.Cryptography;
 using System.Text.Json;
-using Quanta.Core.Constants;
+using Quanta.Core.Config;
 using Quanta.Core.Interfaces;
 using Quanta.Domain.Search;
+using Quanta.Infrastructure.Logging;
 using Quanta.Presentation.Helpers;
 
 namespace Quanta.Infrastructure.System;
 
-/// <summary>单条剪贴板历史记录。</summary>
-public record ClipboardEntry(string Text, DateTime Time);
-
-/// <summary>
-/// 剪贴板历史服务（单例）。
-/// 维护最近 50 条文本剪贴板记录，支持关键字搜索，并持久化到本地磁盘。
-/// </summary>
-public class ClipboardHistoryService : IClipboardHistoryService
+public record ClipboardEntry(string Text, DateTime Time)
 {
-    public static readonly ClipboardHistoryService Instance = new();
+    public Guid Id { get; init; } = Guid.NewGuid();
+}
 
-    private readonly List<ClipboardEntry> _history = new();
-    private const int MaxItems = 50;
+public sealed class ClipboardHistoryService : IClipboardHistoryService
+{
+    public static readonly ClipboardHistoryService Instance = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Quanta"));
+
+    private readonly List<ClipboardEntry> _history = [];
     private readonly string _storagePath;
-    private readonly object _lock = new();
+    private readonly string _legacy;
+    private readonly object _gate = new();
+    private int _days = 7;
+    private bool _persist;
+    public bool Paused { get; private set; }
+    public bool HasLegacyFile => File.Exists(_legacy);
 
-    private ClipboardHistoryService()
+    internal ClipboardHistoryService(string directory)
     {
-        _storagePath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Quanta", "clipboard_history.json");
-        LoadFromDisk();
+        _storagePath = Path.Combine(directory, "clipboard_history.dpapi");
+        _legacy = Path.Combine(directory, "clipboard_history.json");
     }
 
-    /// <summary>
-    /// 添加一条剪贴板内容。自动去重（相同内容移到最前）并限制最大条数。
-    /// </summary>
-    public void Add(string text)
+    public void Configure(AppSettings settings)
     {
-        if (string.IsNullOrWhiteSpace(text)) return;
-        text = text.Trim();
-
-        lock (_lock)
+        lock (_gate)
         {
-            // 去重：相同内容移到最前
-            _history.RemoveAll(e => e.Text == text);
-            _history.Insert(0, new ClipboardEntry(text, DateTime.Now));
-            if (_history.Count > MaxItems)
-                _history.RemoveRange(MaxItems, _history.Count - MaxItems);
-        }
-
-        // 后台持久化，不阻塞调用方
-        Task.Run(SaveToDisk);
-    }
-
-    /// <summary>
-    /// 按关键字搜索历史（空关键字返回最新 20 条）。
-    /// 每条结果的 Data.Output 存放完整原始文本，供剪贴板设置和粘贴使用。
-    /// </summary>
-    public List<SearchResult> Search(string keyword)
-    {
-        List<ClipboardEntry> items;
-        lock (_lock)
-        {
-            items = string.IsNullOrWhiteSpace(keyword)
-                ? _history.Take(20).ToList()
-                : _history
-                    .Where(e => e.Text.Contains(keyword, StringComparison.OrdinalIgnoreCase))
-                    .Take(20)
-                    .ToList();
-        }
-
-        return items.Select((entry, idx) =>
-        {
-            // 显示用：单行化、截断为 80 字符
-            string preview = entry.Text.ReplaceLineEndings(" ").Trim();
-            if (preview.Length > 80) preview = preview[..80] + "…";
-
-            return new SearchResult
+            Paused = settings.ClipboardPaused;
+            _days = Math.Clamp(settings.ClipboardRetentionDays, 1, 365);
+            bool wasProtected = _persist;
+            _persist = settings.ProtectClipboardHistory;
+            if (_persist && !wasProtected && File.Exists(_storagePath))
             {
-                Index = idx + 1,
-                Title = preview,
-                Subtitle = FormatTime(entry.Time),
-                Type = SearchResultType.Calculator, // 复用 Calculator 的复制逻辑
-                IconText = "📋",
-                GroupLabel = LocalizationService.Get("GroupClip"),
-                GroupOrder = 0,          // 剪贴板历史排在最前面
-                MatchScore = 1000 - idx, // 越新分数越高
-                Path = string.Empty,
-                Data = new CommandResult { Success = true, Output = entry.Text }
-            };
-        }).ToList();
-    }
-
-    /// <summary>将复制时间格式化为精确时间字符串。今天显示 HH:mm:ss，其他日期显示 MM-dd HH:mm。</summary>
-    private static string FormatTime(DateTime time)
-    {
-        if (time.Date == DateTime.Today)
-            return time.ToString("HH:mm:ss");
-        return time.ToString("MM-dd HH:mm");
-    }
-
-    private void LoadFromDisk()
-    {
-        try
-        {
-            if (!File.Exists(_storagePath)) return;
-            var json = File.ReadAllText(_storagePath);
-            var list = JsonSerializer.Deserialize<List<ClipboardEntry>>(json);
-            if (list != null)
-            {
-                lock (_lock)
+                try
                 {
-                    _history.AddRange(list.Take(MaxItems));
+                    var bytes = ProtectedData.Unprotect(File.ReadAllBytes(_storagePath), null, DataProtectionScope.CurrentUser);
+                    _history.AddRange(JsonSerializer.Deserialize<List<ClipboardEntry>>(bytes) ?? []);
+                }
+                catch (Exception ex) when (ex is CryptographicException or JsonException or IOException or UnauthorizedAccessException)
+                {
+                    // Do not overwrite an unreadable archive when changing machines or accounts.
+                    _persist = false;
+                    Logger.Warn($"Clipboard archive unavailable ({ex.GetType().Name})");
+                    ToastService.Instance.ShowWarning(LocalizationService.Get("ConfigSaveFailed"));
+                    return;
                 }
             }
+            if (wasProtected && !_persist) File.Delete(_storagePath);
+            _history.RemoveAll(x => x.Time < DateTime.UtcNow.AddDays(-_days));
+            if (_persist && _history.Count > 0) Save();
+            else if (_persist && File.Exists(_storagePath)) File.Delete(_storagePath);
         }
-        catch { /* 文件损坏时忽略，从空历史开始 */ }
     }
 
-    private void SaveToDisk()
+    public void Add(string text)
     {
-        try
+        if (string.IsNullOrWhiteSpace(text) || text.Length > 65536) return;
+        lock (_gate)
         {
-            List<ClipboardEntry> snapshot;
-            lock (_lock) { snapshot = _history.ToList(); }
-
-            Directory.CreateDirectory(Path.GetDirectoryName(_storagePath)!);
-            var json = JsonSerializer.Serialize(snapshot, JsonDefaults.Standard);
-            File.WriteAllText(_storagePath, json);
+            if (Paused) return;
+            _history.RemoveAll(e => e.Text == text || e.Time < DateTime.UtcNow.AddDays(-_days));
+            _history.Insert(0, new ClipboardEntry(text, DateTime.UtcNow));
+            if (_history.Count > 50) _history.RemoveRange(50, _history.Count - 50);
+            Save();
         }
-        catch { /* 保存失败时静默忽略 */ }
+    }
+
+    public void Remove(string id)
+    {
+        lock (_gate)
+        {
+            _history.RemoveAll(x => x.Id.ToString() == id);
+            Save();
+        }
+    }
+
+    public void Clear()
+    {
+        lock (_gate)
+        {
+            _history.Clear();
+            File.Delete(_storagePath);
+            File.Delete(_storagePath + ".tmp");
+            File.Delete(_legacy);
+        }
+    }
+
+    public List<SearchResult> Search(string keyword)
+    {
+        lock (_gate)
+        {
+            if (_history.RemoveAll(x => x.Time < DateTime.UtcNow.AddDays(-_days)) > 0) Save();
+            return _history.Where(x => x.Text.Contains(keyword, StringComparison.OrdinalIgnoreCase)).Take(20)
+                .Select((entry, index) =>
+                {
+                    var preview = entry.Text.ReplaceLineEndings(" ").Trim();
+                    return new SearchResult
+                    {
+                        Type = SearchResultType.Clipboard, Id = entry.Id.ToString(), Index = index + 1,
+                        Title = preview.Length > 80 ? preview[..80] + "…" : preview,
+                        Subtitle = entry.Time.ToLocalTime().ToString("g"), Data = entry.Text,
+                        GroupLabel = LocalizationService.Get("GroupClip")
+                    };
+                }).ToList();
+        }
+    }
+
+    // All persistent mutations run under the same lock, including deletion.
+    private void Save()
+    {
+        if (!_persist) return;
+        var bytes = ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(_history), null, DataProtectionScope.CurrentUser);
+        Directory.CreateDirectory(Path.GetDirectoryName(_storagePath)!);
+        File.WriteAllBytes(_storagePath + ".tmp", bytes);
+        File.Move(_storagePath + ".tmp", _storagePath, true);
     }
 }

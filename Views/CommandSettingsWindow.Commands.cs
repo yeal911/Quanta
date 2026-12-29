@@ -254,49 +254,11 @@ public partial class CommandSettingsWindow
 
     // ── 测试 ──────────────────────────────────────────────────────────
 
-    /// <summary>
-    /// 测试命令按钮点击事件处理。
-    /// 获取当前选中的命令，调用搜索引擎执行，并以 Toast 通知显示执行结果。
-    /// </summary>
-    private async void TestCommand_Click(object sender, RoutedEventArgs e)
+    private void TestCommand_Click(object sender, RoutedEventArgs e)
     {
-        if (CommandsGrid.SelectedItem is not CommandConfig cmd)
-        {
-            ToastService.Instance.ShowWarning("请先选中要测试的命令");
-            return;
-        }
-
-        if (_searchEngine == null)
-        {
-            ToastService.Instance.ShowWarning("测试功能不可用");
-            return;
-        }
-
-        var result = new SearchResult
-        {
-            Id = $"cmd:{cmd.Keyword}",
-            Title = cmd.Keyword,
-            Type = SearchResultType.CustomCommand,
-            CommandConfig = cmd,
-            Path = cmd.Path
-        };
-
-        TestButton.IsEnabled = false;
-        try
-        {
-            bool success = await _searchEngine.ExecuteCustomCommandAsync(result, "");
-            if (success)
-                ToastService.Instance.ShowSuccess(LocalizationService.Get("TestExecuted") + $": {cmd.Name}");
-            else
-                ToastService.Instance.ShowError(LocalizationService.Get("TestFailed") + $": {cmd.Name}");
-        }
-        catch (Exception ex)
-        {
-            ToastService.Instance.ShowError($"{LocalizationService.Get("TestFailed")}: {ex.Message}");
-        }
-        finally
-        {
-            TestButton.IsEnabled = true;
-        }
+        if (CommandsGrid.SelectedItem is not CommandConfig cmd) return;
+        var (path, args) = CommandPolicy.Expand(cmd, "Quanta + 示例");
+        System.Windows.MessageBox.Show(this, $"{path} {args}".Trim(), LocalizationService.Get("Preview"),
+            MessageBoxButton.OK, MessageBoxImage.Information);
     }
 }

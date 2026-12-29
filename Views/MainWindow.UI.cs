@@ -33,7 +33,7 @@ public partial class MainWindow
     public void UpdateThemeIcon(bool isDark)
     {
         if (FindName("ThemeIcon") is TextBlock icon)
-            icon.Text = isDark ? "☀" : "🌙";
+            icon.Text = isDark ? "\uE706" : "\uE708";
     }
 
     /// <summary>
@@ -94,6 +94,8 @@ public partial class MainWindow
     {
         BuildSearchIconMenu();
         UpdateTooltips();
+        ApplyFlowDirection();
+        _viewModel.Refresh();
     }
 
     /// <summary>
@@ -104,26 +106,16 @@ public partial class MainWindow
         if (FindName("ThemeToggleButton") is WpfButton themeBtn)
             themeBtn.ToolTip = LocalizationService.Get("ThemeSwitch");
 
-        try
-        {
-            if (FindName("CopyHexTooltip") is WpfToolTip hexTip)
-                hexTip.Content = LocalizationService.Get("RightClickCopy");
-            if (FindName("CopyRgbTooltip") is WpfToolTip rgbTip)
-                rgbTip.Content = LocalizationService.Get("RightClickCopy");
-            if (FindName("CopyHslTooltip") is WpfToolTip hslTip)
-                hslTip.Content = LocalizationService.Get("RightClickCopy");
-        }
-        catch
-        {
-            // ToolTips 可能尚未初始化
-        }
+        SettingsButton.ToolTip = LocalizationService.Get("TraySettings") + "  Ctrl+,";
+        SearchIcon.ToolTip = LocalizationService.Get("GroupQuanta");
     }
 
-    // ── 应用菜单（搜索图标右键 / 主题按钮右键共用） ──────────────────
+    private void SearchIcon_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        SearchIconMenu.PlacementTarget = SearchIcon;
+        SearchIconMenu.IsOpen = true;
+    }
 
-    /// <summary>
-    /// 重建搜索图标的右键上下文菜单。
-    /// </summary>
     private void BuildSearchIconMenu()
     {
         BuildAppMenu(SearchIconMenu);
@@ -173,25 +165,5 @@ public partial class MainWindow
         BuildSearchIconMenu();
         SearchIconMenu.IsOpen = true;
         e.Handled = true;
-    }
-
-    // ── 颜色复制事件处理（业务在 MainViewModel.CopyColor） ────────────
-
-    private void CopyColorHex_RightClick(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is TextBlock textBlock && textBlock.DataContext is SearchResult result)
-            _viewModel.CopyColor(result, "Hex");
-    }
-
-    private void CopyColorRgb_RightClick(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is TextBlock textBlock && textBlock.DataContext is SearchResult result)
-            _viewModel.CopyColor(result, "Rgb");
-    }
-
-    private void CopyColorHsl_RightClick(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is TextBlock textBlock && textBlock.DataContext is SearchResult result)
-            _viewModel.CopyColor(result, "Hsl");
     }
 }

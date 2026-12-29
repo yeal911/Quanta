@@ -58,6 +58,9 @@ public class ClipboardMonitor
 
         try
         {
+            if (ClipboardHistoryService.Instance.Paused ||
+                global::System.Windows.Clipboard.ContainsData("ExcludeClipboardContentFromMonitorProcessing") ||
+                global::System.Windows.Clipboard.ContainsData("CanIncludeInClipboardHistory")) return IntPtr.Zero;
             if (global::System.Windows.Clipboard.ContainsText())
             {
                 string text = global::System.Windows.Clipboard.GetText();

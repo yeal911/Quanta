@@ -27,11 +27,12 @@ public partial class RecordingService
         long fileSize = File.Exists(_mp3OutputPath) ? new FileInfo(_mp3OutputPath).Length : 0;
         long estimatedCompressed = (long)_settings.Bitrate * 1000 / 8 * (long)elapsed.TotalSeconds;
 
-        if (elapsed.TotalSeconds % 5 < 1)
+        if (elapsed.TotalSeconds % 5 < .15)
             Logger.Debug($"RecordingService: elapsed={elapsed.TotalSeconds:F0}s, mp3Size={fileSize}, written={_totalBytesWritten}");
 
         ProgressUpdated?.Invoke(this, new RecordingProgressEventArgs
         {
+            Peak = Interlocked.Exchange(ref _peak, 0) / 32768.0,
             Duration = elapsed,
             FileSizeBytes = fileSize,
             EstimatedCompressedBytes = estimatedCompressed

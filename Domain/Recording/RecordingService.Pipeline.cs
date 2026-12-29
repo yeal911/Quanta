@@ -48,7 +48,7 @@ public partial class RecordingService
             {
                 try
                 {
-                    _mp3Writer?.Write(e.Buffer, 0, e.BytesRecorded);
+                    WritePcm(e.Buffer, e.BytesRecorded);
                     _totalBytesWritten += e.BytesRecorded;
                 }
                 catch (Exception ex) { Logger.Warn($"RecordingService: mic write failed: {ex.Message}"); }
@@ -103,20 +103,20 @@ public partial class RecordingService
                             var micBuf = new byte[bytesRead];
                             int micRead = _micBuffer.Read(micBuf, 0, Math.Min(bytesRead, micAvail));
                             var mixed = AudioMixingUtils.MixPcm16(readBuf, bytesRead, micBuf, micRead);
-                            _mp3Writer!.Write(mixed, 0, mixed.Length);
+                            WritePcm(mixed, mixed.Length);
                             _totalBytesWritten += mixed.Length;
                         }
                         else
                         {
                             // loopback 有数据但 mic 静音，直接写
-                            _mp3Writer!.Write(readBuf, 0, bytesRead);
+                            WritePcm(readBuf, bytesRead);
                             _totalBytesWritten += bytesRead;
                         }
                     }
                     else
                     {
                         // 仅 Speaker
-                        _mp3Writer!.Write(readBuf, 0, bytesRead);
+                        WritePcm(readBuf, bytesRead);
                         _totalBytesWritten += bytesRead;
                     }
                 }
@@ -140,7 +140,7 @@ public partial class RecordingService
                 _micBuffer.Read(micBuf, 0, remaining);
                 try
                 {
-                    _mp3Writer!.Write(micBuf, 0, remaining);
+                    WritePcm(micBuf, remaining);
                     _totalBytesWritten += remaining;
                     Logger.Debug($"RecordingService: mic-only drain {remaining} bytes (loopback silent)");
                 }
@@ -178,16 +178,16 @@ public partial class RecordingService
                                 var micBuf = new byte[bytesRead];
                                 int micRead = _micBuffer.Read(micBuf, 0, Math.Min(bytesRead, micAvail));
                                 var mixed = AudioMixingUtils.MixPcm16(readBuf, bytesRead, micBuf, micRead);
-                                _mp3Writer.Write(mixed, 0, mixed.Length);
+                                WritePcm(mixed, mixed.Length);
                             }
                             else
                             {
-                                _mp3Writer.Write(readBuf, 0, bytesRead);
+                                WritePcm(readBuf, bytesRead);
                             }
                         }
                         else
                         {
-                            _mp3Writer.Write(readBuf, 0, bytesRead);
+                            WritePcm(readBuf, bytesRead);
                         }
                     }
                     catch (Exception ex)
@@ -208,7 +208,7 @@ public partial class RecordingService
                     _micBuffer.Read(micBuf, 0, remaining);
                     try
                     {
-                        _mp3Writer.Write(micBuf, 0, remaining);
+                        WritePcm(micBuf, remaining);
                         Logger.Debug($"RecordingService: drained {remaining} bytes of mic residual");
                     }
                     catch (Exception ex)
@@ -220,5 +220,18 @@ public partial class RecordingService
 
             Logger.Debug("RecordingService: DrainRemainingBuffers done");
         }
+    }
+
+    private int _peak;
+
+    // Called under _writeLock on the mixed 16-bit PCM stream.
+    private void WritePcm(byte[] pcm, int count)
+    {
+        if (_mp3Writer == null) return;
+        int peak = 0;
+        for (int i = 0; i + 1 < count; i += 2)
+            peak = Math.Max(peak, Math.Abs((int)BitConverter.ToInt16(pcm, i)));
+        if (peak > _peak) Interlocked.Exchange(ref _peak, peak);
+        _mp3Writer.Write(pcm, 0, count);
     }
 }

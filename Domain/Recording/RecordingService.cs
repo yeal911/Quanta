@@ -104,6 +104,11 @@ public partial class RecordingService : IRecordingService
             }
         }
 
+        if (File.Exists(outputFilePath) || File.Exists(Path.ChangeExtension(outputFilePath, ".mp3")))
+        {
+            OnError(LocalizationService.Get("RecordSaveFailed") + "\n" + outputFilePath);
+            return false;
+        }
         _settings = settings;
         _outputFilePath = outputFilePath;
 
@@ -170,13 +175,36 @@ public partial class RecordingService : IRecordingService
         SetState(RecordingState.Recording);
     }
 
-    public async Task<bool> StopAsync()
+    private Task<bool>? _saving;
+
+    public Task<bool> StopAsync()
     {
         lock (_stateLock)
         {
-            if (_state == RecordingState.Idle || _state == RecordingState.Stopping)
-            { Logger.Warn("StopAsync: already stopped"); return false; }
+            if (_saving is { IsCompleted: false }) return _saving;
+            if (_state is RecordingState.Idle or RecordingState.Stopping) return Task.FromResult(false);
+            return _saving = SaveRecordingAsync();
         }
+    }
+
+    private async Task<bool> SaveRecordingAsync()
+    {
+        try { return await FinishRecordingAsync(); }
+        catch (Exception ex)
+        {
+            Logger.Error("Recording finalization failed", ex);
+            OnError(LocalizationService.Get("RecordSaveFailed") + "\n" + _mp3OutputPath);
+            return false;
+        }
+        finally
+        {
+            try { Cleanup(); }
+            finally { SetState(RecordingState.Idle); }
+        }
+    }
+
+    private async Task<bool> FinishRecordingAsync()
+    {
         Logger.Debug("RecordingService.StopAsync");
         SetState(RecordingState.Stopping);
 
@@ -202,12 +230,13 @@ public partial class RecordingService : IRecordingService
                 Logger.Debug("RecordingService: flushing and closing MP3 writer");
                 // 此处调用 mp3Writer.Flush() 是安全的（仅在停止时执行一次）：
                 // 它会终结 LAME 编码器，写入最终帧和 VBR tag，然后置 _outStream=null。
-                try { _mp3Writer.Flush(); } catch { }
-                try { _mp3Writer.Dispose(); } catch { }
+                _mp3Writer.Flush();
+                _mp3Writer.Dispose();
                 _mp3Writer = null;
             }
             // 确保底层 FileStream 已关闭（mp3Writer 用 Stream 构造，不自动关闭）
-            try { _mp3FileStream?.Flush(); _mp3FileStream?.Dispose(); } catch { }
+            _mp3FileStream?.Flush();
+            _mp3FileStream?.Dispose();
             _mp3FileStream = null;
         }
 
@@ -228,7 +257,8 @@ public partial class RecordingService : IRecordingService
             catch (Exception ex)
             {
                 Logger.Warn($"RecordingService: M4A conversion failed, keeping MP3: {ex.Message}");
-                _outputFilePath = _mp3OutputPath; // 退回到 MP3
+                _outputFilePath = _mp3OutputPath;
+                throw;
             }
         }
         else if (fmt == "mp3" && File.Exists(_mp3OutputPath) && _mp3OutputPath != _outputFilePath)
@@ -250,20 +280,9 @@ public partial class RecordingService : IRecordingService
             _outputFilePath = _mp3OutputPath;
         }
 
-        if (File.Exists(_outputFilePath))
-        {
-            var size = new FileInfo(_outputFilePath).Length;
-            Logger.Debug($"RecordingService: saved {_outputFilePath} ({size} bytes)");
-            RecordingSaved?.Invoke(this, _outputFilePath);
-        }
-        else
-        {
-            Logger.Error($"RecordingService: output file missing: {_outputFilePath}");
-            OnError(LocalizationService.Get("RecordSaveFailed"));
-        }
-
-        Cleanup();
-        SetState(RecordingState.Idle);
+        if (!File.Exists(_outputFilePath) || new FileInfo(_outputFilePath).Length == 0)
+            throw new IOException("No recording data");
+        RecordingSaved?.Invoke(this, _outputFilePath);
         return true;
     }
 
@@ -342,7 +361,6 @@ public partial class RecordingService : IRecordingService
             try { _loopbackCapture?.StopRecording(); } catch { }
         }
         Cleanup();
-        if (!string.IsNullOrEmpty(_mp3OutputPath) && _mp3OutputPath != _outputFilePath)
-            RecordingFileUtils.TryDeleteFile(_mp3OutputPath);
+        // Only successful transcoding or an explicit discard may remove the source MP3.
     }
 }

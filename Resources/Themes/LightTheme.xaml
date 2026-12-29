@@ -6,30 +6,33 @@
     <!-- 所有界面 XAML 通过 {DynamicResource Key} 引用，切换主题自动刷新 -->
     <!-- ========================================================== -->
 
+    <SolidColorBrush x:Key="MatchText" Color="#245ACE"/>
+    <SolidColorBrush x:Key="ShadowBrush" Color="#101827"/>
+
     <!-- 背景 -->
     <SolidColorBrush x:Key="WindowBackground"           Color="#FFFFFF"/>
-    <SolidColorBrush x:Key="HoverBackground"            Color="#F0F0F0"/>
-    <SolidColorBrush x:Key="MenuItemSelectedBackground" Color="#E3F2FD"/>
-    <SolidColorBrush x:Key="ListItemSelectedBackground" Color="#E0E0E0"/>
-    <SolidColorBrush x:Key="ListItemHoverBackground"    Color="#F0F0F0"/>
-    <SolidColorBrush x:Key="AltRowBackground"           Color="#F8F8F8"/>
-    <SolidColorBrush x:Key="RowSelectedBackground"      Color="#E67E22"/>
-    <SolidColorBrush x:Key="RowHoverBackground"         Color="#F0F6FF"/>
+    <SolidColorBrush x:Key="HoverBackground"            Color="#F4F7FC"/>
+    <SolidColorBrush x:Key="MenuItemSelectedBackground" Color="#EAF2FF"/>
+    <SolidColorBrush x:Key="ListItemSelectedBackground" Color="#EAF2FF"/>
+    <SolidColorBrush x:Key="ListItemHoverBackground"    Color="#F4F7FC"/>
+    <SolidColorBrush x:Key="AltRowBackground"           Color="#F4F7FC"/>
+    <SolidColorBrush x:Key="RowSelectedBackground"      Color="#EAF2FF"/>
+    <SolidColorBrush x:Key="RowHoverBackground"         Color="#F4F7FC"/>
 
     <!-- 前景（文字）-->
-    <SolidColorBrush x:Key="PrimaryText"                Color="#1A1A1A"/>
-    <SolidColorBrush x:Key="SecondaryText"              Color="#666666"/>
-    <SolidColorBrush x:Key="TertiaryText"               Color="#AAAAAA"/>
-    <SolidColorBrush x:Key="SectionHeaderText"          Color="#333333"/>
-    <SolidColorBrush x:Key="MenuItemSelectedForeground" Color="#1976D2"/>
-    <SolidColorBrush x:Key="DataGridHeaderText"         Color="#888888"/>
-    <SolidColorBrush x:Key="RowSelectedForeground"      Color="#FFFFFF"/>
-    <SolidColorBrush x:Key="RowNumberText"              Color="#999999"/>
+    <SolidColorBrush x:Key="PrimaryText"                Color="#172236"/>
+    <SolidColorBrush x:Key="SecondaryText"              Color="#506079"/>
+    <SolidColorBrush x:Key="TertiaryText"               Color="#506079"/>
+    <SolidColorBrush x:Key="SectionHeaderText"          Color="#172236"/>
+    <SolidColorBrush x:Key="MenuItemSelectedForeground" Color="#245ACE"/>
+    <SolidColorBrush x:Key="DataGridHeaderText"         Color="#506079"/>
+    <SolidColorBrush x:Key="RowSelectedForeground"      Color="#172236"/>
+    <SolidColorBrush x:Key="RowNumberText"              Color="#506079"/>
 
     <!-- 边框 -->
-    <SolidColorBrush x:Key="WindowBorder"               Color="#E0E0E0"/>
-    <SolidColorBrush x:Key="InputBorder"                Color="#DDDDDD"/>
-    <SolidColorBrush x:Key="SeparatorBorder"            Color="#EEEEEE"/>
+    <SolidColorBrush x:Key="WindowBorder"               Color="#CBD6E5"/>
+    <SolidColorBrush x:Key="InputBorder"                Color="#CBD6E5"/>
+    <SolidColorBrush x:Key="SeparatorBorder"            Color="#E3E9F2"/>
     <SolidColorBrush x:Key="DataGridHeaderBorder"       Color="#E8E8E8"/>
     <SolidColorBrush x:Key="GroupHeaderBorder"          Color="#E0E0E0"/>
     <SolidColorBrush x:Key="ScrollBarThumbBackground"    Color="#20000000"/>
@@ -38,12 +41,12 @@
     <SolidColorBrush x:Key="ScrollBarTrackBackground"    Color="#10000000"/>
 
     <!-- 强调色（文字）：亮色沿用原值 -->
-    <SolidColorBrush x:Key="AccentBlueText"           Color="#0078D4"/>
-    <SolidColorBrush x:Key="AccentLightBlueText"      Color="#3498DB"/>
-    <SolidColorBrush x:Key="AccentGreenText"          Color="#27AE60"/>
-    <SolidColorBrush x:Key="AccentOrangeText"         Color="#E67E22"/>
+    <SolidColorBrush x:Key="AccentBlueText"           Color="#245ACE"/>
+    <SolidColorBrush x:Key="AccentLightBlueText"      Color="#245ACE"/>
+    <SolidColorBrush x:Key="AccentGreenText"          Color="#146947"/>
+    <SolidColorBrush x:Key="AccentOrangeText"         Color="#88500F"/>
     <SolidColorBrush x:Key="AccentPurpleText"         Color="#8E44AD"/>
-    <SolidColorBrush x:Key="AccentRedText"            Color="#E74C3C"/>
+    <SolidColorBrush x:Key="AccentRedText"            Color="#B42C3B"/>
 
     <!-- 强调色（实心按钮背景，前景白色，两套主题一致） -->
     <SolidColorBrush x:Key="AccentBlueButton"         Color="#0078D4"/>
@@ -59,9 +62,9 @@
 
     <!-- 录音悬浮窗（HUD）：悬浮于任意屏幕内容之上，深浅主题刻意保持一致的半透明深色 -->
     <SolidColorBrush x:Key="OverlayLoadingBackground"    Color="#CC666666"/>
-    <SolidColorBrush x:Key="OverlayPanelBackground"      Color="#88707070"/>
-    <SolidColorBrush x:Key="OverlayPanelInnerBackground" Color="#55252525"/>
-    <SolidColorBrush x:Key="OverlayText"                 Color="#F5F5F5"/>
+    <SolidColorBrush x:Key="OverlayPanelBackground"      Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="OverlayPanelInnerBackground" Color="#F4F7FC"/>
+    <SolidColorBrush x:Key="OverlayText"                 Color="#172236"/>
 
     <!-- ========================================================== -->
     <!-- 隐式控件样式 — 同类控件自动应用，无需在每个控件上单独设置       -->

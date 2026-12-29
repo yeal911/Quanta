@@ -138,10 +138,10 @@ public class SearchEngine
         new() { Keyword = "netstat",   Type = "Shell",   Path = "netstat -an",                            IsBuiltIn = true, GroupKey = "GroupNetwork" },
         // ── 系统控制（GroupPower） ────────────────────────────────
         new() { Keyword = "lock",      Type = "Program", Path = "rundll32.exe", Arguments = "user32.dll,LockWorkStation", IsBuiltIn = true, IconPath = "🔒", RunHidden = true, GroupKey = "GroupPower" },
-        new() { Keyword = "shutdown",   Type = "Shell",   Path = "shutdown /s /t 10",                      IsBuiltIn = true, IconPath = "⏻", RunHidden = true, GroupKey = "GroupPower" },
-        new() { Keyword = "restart",   Type = "Shell",   Path = "shutdown /r /t 10",                      IsBuiltIn = true, IconPath = "🔄", RunHidden = true, GroupKey = "GroupPower" },
+        new() { Keyword = "shutdown",   Type = "Shell",   Path = "shutdown /s /t 0",                      IsBuiltIn = true, IconPath = "⏻", RunHidden = true, GroupKey = "GroupPower" },
+        new() { Keyword = "restart",   Type = "Shell",   Path = "shutdown /r /t 0",                      IsBuiltIn = true, IconPath = "🔄", RunHidden = true, GroupKey = "GroupPower" },
         new() { Keyword = "sleep",     Type = "Shell",   Path = "rundll32.exe powrprof.dll,SetSuspendState 0,1,0", IsBuiltIn = true, IconPath = "💤", RunHidden = true, GroupKey = "GroupPower" },
-        new() { Keyword = "emptybin",  Type = "Shell",   Path = "PowerShell -Command \"Clear-RecycleBin -Force -ErrorAction SilentlyContinue\"", IsBuiltIn = true, IconPath = "🗑", RunHidden = true, GroupKey = "GroupSystem" },
+        new() { Keyword = "emptybin",  Type = "Shell",   Path = "Clear-RecycleBin -Force -ErrorAction Stop", IsBuiltIn = true, IconPath = "🗑", RunHidden = true, GroupKey = "GroupSystem" },
         // ── Quanta 应用功能（GroupQuanta） ───────────────────────
         new() { Keyword = "setting",   Type = "SystemAction", Path = "setting",   IsBuiltIn = true, IconPath = "⚙",  GroupKey = "GroupQuanta" },
         new() { Keyword = "exit",      Type = "SystemAction", Path = "exit",      IsBuiltIn = true, IconPath = "✕",  GroupKey = "GroupQuanta" },
@@ -254,30 +254,10 @@ public class SearchEngine
     /// </summary>
     private void OnConfigChanged(object? sender, AppConfig config)
     {
+        _fileSearchProvider.Invalidate();
         _customCommands = config.Commands ?? new List<CommandConfig>();
         _maxResults = config.AppSettings?.MaxResults > 0 ? config.AppSettings.MaxResults : 10;
         _qrCodeThreshold = config.AppSettings?.QRCodeThreshold > 0 ? config.AppSettings.QRCodeThreshold : 20;
-    }
-
-    /// <summary>
-    /// 获取命令的显示图标文本。
-    /// 优先使用命令自定义的 IconPath（如果是 emoji 字符串），否则根据命令类型返回默认图标。
-    /// </summary>
-    private static string GetIconText(CommandConfig cmd)
-    {
-        // 如果 IconPath 非空且看起来是 emoji（短字符串，不是文件路径），直接使用
-        if (!string.IsNullOrEmpty(cmd.IconPath) && cmd.IconPath.Length <= 4 && !cmd.IconPath.Contains('.'))
-            return cmd.IconPath;
-
-        return cmd.Type.ToLower() switch
-        {
-            "url" => "\U0001f310",       // 🌐
-            "program" => "\U0001f4e6",   // 📦
-            "directory" => "\U0001f4c1", // 📁
-            "shell" => "\u26a1",         // ⚡
-            "calculator" => "\U0001f522",// 🔢
-            _ => "\u2699"                // ⚙
-        };
     }
 
     /// <summary>
@@ -288,358 +268,146 @@ public class SearchEngine
     /// <param name="query">用户输入的搜索关键词</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>按分组+分数排序的搜索结果列表</returns>
-    public async Task<List<SearchResult>> SearchAsync(string query, CancellationToken cancellationToken = default)
+    public async Task<List<SearchResult>> SearchAsync(string query, CancellationToken cancellationToken = default,
+        Action<List<SearchResult>>? publishLocal = null)
     {
-        if (string.IsNullOrWhiteSpace(query))
-            return await GetDefaultResultsAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(query)) return GetDefaultResults();
 
-        // ── 0. 剪贴板历史（clip 前缀短路，不混入其他结果）─────────
-        var clipMatch = System.Text.RegularExpressions.Regex.Match(
-            query, @"^clip(?:\s+(.*))?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        if (clipMatch.Success)
+        var parts = query.TrimStart().Split(' ', 2);
+        string keyword = parts[0].ToLowerInvariant();
+        string? argument = parts.Length == 2 ? parts[1] : null;
+        if (keyword == "clip") return ClipboardHistoryService.Instance.Search(argument?.Trim() ?? "");
+        if (keyword == "record") return [BuildRecordCommandResult(argument?.Trim() ?? "")];
+
+        var commands = BuildCommandIndex(_customCommands.Where(c => c.Enabled).Concat(GetBuiltInCommands()));
+        if (argument != null && commands.TryGetValue($"cmd:{keyword}", out var inline)
+            && inline.Type.Equals("url", StringComparison.OrdinalIgnoreCase) && CommandPolicy.HasParameter(inline))
         {
-            string keyword = clipMatch.Groups[1].Value.Trim();
-            return ClipboardHistoryService.Instance.Search(keyword);
+            var web = BuildRow(inline, 1, keyword);
+            web.InlineParameter = argument;
+            return [web];
         }
 
-        // ── 0.5. 录音命令（record 前缀短路）────────────────────────
-        var recordMatch = System.Text.RegularExpressions.Regex.Match(
-            query, @"^record(?:\s+(.*))?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        if (recordMatch.Success)
+        var local = new List<SearchResult>();
+        if (query.Length < 256)
         {
-            string filePrefix = recordMatch.Groups[1].Value.Trim();
-            return new List<SearchResult> { BuildRecordCommandResult(filePrefix) };
-        }
-
-        var results = new ConcurrentBag<SearchResult>();
-
-        // ── 1. 搜索自定义命令和内置命令（同步，始终执行）──────────
-        var customResults = SearchCustomCommands(query);
-        foreach (var r in customResults) results.Add(r);
-
-        // ── 2. 通过命令路由器处理特殊命令（计算、网页搜索、单位换算）──
-        var commandResult = await _commandRouter.TryHandleCommandAsync(query);
-        if (commandResult != null)
-        {
-            // 避免重复：如果 SearchCustomCommands 已经添加了同名的系统操作命令，则跳过
-            bool alreadyExists = customResults.Any(r =>
-                r.Type == SearchResultType.SystemAction &&
-                r.Path?.Equals(commandResult.Subtitle, StringComparison.OrdinalIgnoreCase) == true);
-            if (!alreadyExists)
+            bool initials = ConfigLoader.Load().AppSettings.MatchInitials;
+            foreach (var cmd in commands.Values)
             {
-                // 根据类型设置分组标签（全部使用国际化 key）
-                if (commandResult.Type == SearchResultType.Calculator)
-                {
-                    commandResult.GroupLabel = LocalizationService.Get("GroupCalc");
-                    commandResult.GroupOrder = GetGroupOrder("GroupCalc");
-                }
-                else if (commandResult.Type == SearchResultType.QRCode)
-                {
-                    commandResult.GroupLabel = LocalizationService.Get("GroupQRCode");
-                    commandResult.GroupOrder = GetGroupOrder("GroupQRCode");
-                }
-                else if (commandResult.Type == SearchResultType.SystemAction)
-                {
-                    commandResult.GroupLabel = LocalizationService.Get("GroupQuanta");
-                    commandResult.GroupOrder = GetGroupOrder("GroupQuanta");
-                }
-                else if (commandResult.Type == SearchResultType.WebSearch)
-                {
-                    commandResult.GroupLabel = LocalizationService.Get("GroupNetwork");
-                    commandResult.GroupOrder = GetGroupOrder("GroupNetwork");
-                }
-                // Calculator 和 Web 结果应该排在最前面（GroupOrder=0），优先级高于 App/File/Window
-                commandResult.GroupOrder = 0;
-                // 如果没有设置 MatchScore，给一个默认高分确保显示
-                if (commandResult.MatchScore <= 0)
-                    commandResult.MatchScore = 1.0;
-                results.Add(commandResult);
+                double score = NameMatcher.Match(cmd, query, initials, _scorer);
+                if (score > 0) local.Add(BuildRow(cmd, score, query));
+            }
+            local.AddRange(_commandRouter.GetTextCommandSuggestions(query));
+        }
+        if (local.Count > 0) publishLocal?.Invoke(Rank(local));
+
+        bool explicitQr = keyword == "qr" && !string.IsNullOrWhiteSpace(argument);
+        if (!explicitQr)
+        {
+            var tool = await _commandRouter.TryHandleCommandAsync(query, cancellationToken);
+            if (tool != null)
+            {
+                tool.GroupLabel = LocalizationService.Get(tool.Type == SearchResultType.Command ? "GroupCommand" : "GroupCalc");
+                tool.Index = 1;
+                tool.Id = "tool:" + tool.Type;
+                // A configured keyword such as "abc" takes precedence over implicit hex input.
+                if (local.Any(x => CommandPolicy.IsExact(x, query))) return Rank(local.Append(tool));
+                return [tool];
             }
         }
 
-        // ── 2.1. 文本命令建议（当用户输入部分命令时显示提示）───────
-        var textSuggestions = _commandRouter.GetTextCommandSuggestions(query);
-        foreach (var suggestion in textSuggestions)
+        if (explicitQr || (query.Length > _qrCodeThreshold && local.Count == 0))
         {
-            // 检查是否已存在相同标题的建议
-            bool exists = results.Any(r => r.Title?.Equals(suggestion.Title, StringComparison.OrdinalIgnoreCase) == true);
-            if (!exists)
+            string content = explicitQr ? argument! : query;
+            var service = QRCodeService.Instance;
+            var image = service.CanGenerateQRCode(content)
+                ? await Task.Run(() => service.GenerateQRCode(content, 4), cancellationToken) : null;
+            return [new SearchResult
             {
-                results.Add(suggestion);
-            }
+                Index = 1, Id = "tool:qr", QRCodeContent = content, QRCodeImage = image,
+                Title = LocalizationService.Get(image == null ? "QRCodeTooLong" : "QRCodeGenerate"),
+                Subtitle = content.Length > 60 ? content[..60] + "…" : content,
+                Type = image == null ? SearchResultType.Notice : SearchResultType.QRCode,
+                GroupLabel = LocalizationService.Get("GroupQRCode")
+            }];
         }
 
-        // ── 2.5. 如果查询长度超过阈值，自动生成二维码 ──────────────────
-        if (query.Length > _qrCodeThreshold && QRCodeService.Instance.CanGenerateQRCode(query))
-        {
-            var qrCodeResult = new SearchResult
-            {
-                Title = LocalizationService.Get("QRCodeGenerate"),
-                Subtitle = query.Length > 50 ? query.Substring(0, 50) + "..." : query,
-                Path = query,
-                Type = SearchResultType.QRCode,
-                GroupLabel = LocalizationService.Get("GroupQRCode"),
-                GroupOrder = GetGroupOrder("GroupQRCode"),
-                MatchScore = 1.0,
-                IconText = "📱",
-                QueryMatch = query,
-                QRCodeContent = query,
-                QRCodeImage = QRCodeService.Instance.GenerateQRCodeAutoSize(query)
-            };
-            results.Add(qrCodeResult);
-        }
-        // ── 2.6. 如果文本超过2000字符，显示提示信息 ─────────────────────
-        else if (query.Length > 2000)
-        {
-            var hintResult = new SearchResult
-            {
-                Title = LocalizationService.Get("QRCodeTooLong"),
-                Subtitle = "",
-                Path = "",
-                Type = SearchResultType.Command,
-                GroupLabel = "",
-                GroupOrder = 0,
-                MatchScore = 1.0,
-                IconText = "⚠️",
-                QueryMatch = ""
-            };
-            results.Add(hintResult);
-        }
-
-        // ── 3. 查询长度 >= 2 时并发搜索文件和窗口 ────────
-        if (query.Length >= 2)
-        {
-            var providerTasks = new List<Task>();
-
-            // 3a. 搜索文件（桌面+下载目录）
-            providerTasks.Add(Task.Run(async () =>
-            {
-                try
-                {
-                    var fileResults = await _fileSearchProvider.SearchAsync(query, cancellationToken);
-                    foreach (var r in fileResults)
-                    {
-                        r.GroupLabel = LocalizationService.Get("GroupFile");
-                        r.GroupOrder = GetGroupOrder("GroupFile");
-                        r.IconText = "📄";
-                        r.QueryMatch = query;
-                        results.Add(r);
-                    }
-                }
-                catch (Exception ex) { Logger.Warn($"File search failed: {ex.Message}"); }
-            }, cancellationToken));
-
-            // 3c. 搜索当前打开的窗口（同步快速）
-            // 使用包含匹配（%keyword%），不使用模糊子序列匹配
-            providerTasks.Add(Task.Run(() =>
-            {
-                try
-                {
-                    var windows = _windowManager.GetVisibleWindows();
-                    var queryLower = query.ToLower();
-
-                    foreach (var w in windows)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        var titleLower = w.Title.ToLower();
-
-                        // 使用包含匹配
-                        if (titleLower.Contains(queryLower))
-                        {
-                            // 完全匹配 = 1.0，前缀匹配 = 0.9，包含匹配 = 0.8
-                            double score = titleLower == queryLower ? 1.0
-                                : titleLower.StartsWith(queryLower) ? 0.9
-                                : 0.8;
-
-                            w.MatchScore = score;
-                            w.GroupLabel = LocalizationService.Get("GroupWindow");
-                            w.GroupOrder = GetGroupOrder("GroupWindow");
-                            w.IconText = "🪟";
-                            w.QueryMatch = query;
-                            results.Add(w);
-                        }
-                    }
-                }
-                catch (OperationCanceledException) { throw; }
-                catch (Exception ex) { Logger.Debug($"Window search failed: {ex.Message}"); }
-            }, cancellationToken));
-
-            await Task.WhenAll(providerTasks);
-        }
-
-        // ── 4. 按匹配分数降序排列；同分时按 GroupOrder 升序（Calculator=2.0 始终置顶）──
-        var finalList = OrderResults(results, _maxResults, id => _usageTracker.GetUsageCount(id));
-
-        // 为每个结果设置索引和 QueryMatch
-        for (int i = 0; i < finalList.Count; i++)
-        {
-            finalList[i].Index = i + 1;
-            if (string.IsNullOrEmpty(finalList[i].QueryMatch))
-                finalList[i].QueryMatch = query;
-        }
-        return finalList;
+        if (query.Length < 2 || local.Any(r => CommandPolicy.IsExact(r, query))) return Rank(local);
+        var files = Task.Run(() => _fileSearchProvider.SearchAsync(query, cancellationToken), cancellationToken);
+        var windows = Task.Run(() => FindWindows(query, cancellationToken), cancellationToken);
+        await Task.WhenAll(files, windows);
+        cancellationToken.ThrowIfCancellationRequested();
+        return Rank(local.Concat(await files).Concat(await windows));
     }
 
-    /// <summary>
-    /// 对搜索结果排序并截断：按匹配分数降序，同分按分组权重升序，
-    /// 再按使用次数降序，最后截取前 maxResults 条。
-    /// 抽取为独立方法便于单元测试分组排序规则。
-    /// </summary>
-    /// <param name="results">待排序的搜索结果</param>
-    /// <param name="maxResults">最多返回条数</param>
-    /// <param name="usageCountProvider">获取结果使用次数的回调，用于同分时的使用频率排序</param>
-    /// <returns>排序并截断后的结果列表</returns>
+    private List<SearchResult> FindWindows(string query, CancellationToken token)
+    {
+        var matches = new List<SearchResult>();
+        foreach (var w in _windowManager.GetVisibleWindows())
+        {
+            token.ThrowIfCancellationRequested();
+            if (!w.Title.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
+            w.Id = $"window:{w.WindowHandle}";
+            w.MatchScore = w.Title.Equals(query, StringComparison.OrdinalIgnoreCase) ? .99
+                : w.Title.StartsWith(query, StringComparison.OrdinalIgnoreCase) ? .91 : .8;
+            w.GroupLabel = LocalizationService.Get("GroupWindow");
+            w.GroupOrder = GetGroupOrder("GroupWindow");
+            w.QueryMatch = query;
+            matches.Add(w);
+        }
+        return matches;
+    }
+
+    private List<SearchResult> Rank(IEnumerable<SearchResult> results)
+    {
+        var rows = results.ToList();
+        foreach (var row in rows) row.LastUsedTime = _usageTracker.GetLastUsedTime(row.Id);
+        return OrderResults(rows, _maxResults, _usageTracker.GetUsageCount);
+    }
+
     internal static List<SearchResult> OrderResults(
         IEnumerable<SearchResult> results, int maxResults, Func<string, int>? usageCountProvider = null)
     {
         usageCountProvider ??= _ => 0;
-        return results
-            .OrderByDescending(r => r.MatchScore)
+        var sorted = results
+            .OrderByDescending(r => r.MatchScore == 1 && r.CommandConfig != null)
+            .ThenByDescending(r => r.CommandConfig?.Pinned == true)
+            .ThenByDescending(r => r.MatchScore)
             .ThenBy(r => r.GroupOrder)
+            .ThenByDescending(r => r.LastUsedTime)
             .ThenByDescending(r => usageCountProvider(r.Id))
             .Take(maxResults)
             .ToList();
+        for (int i = 0; i < sorted.Count; i++) sorted[i].Index = i + 1;
+        return sorted;
     }
 
-    /// <summary>
-    /// 在自定义命令和内置命令中搜索匹配项。
-    /// 评分优先级：完全匹配(1.0) > 关键词前缀(0.93) > 名称前缀(0.88) > 关键词包含(0.78) > 名称包含(0.72) > 描述包含(0.60)
-    /// 用户自定义命令优先于内置命令（排列在前）。
-    /// </summary>
-    /// <param name="query">用户输入的搜索关键词</param>
-    /// <returns>匹配的命令搜索结果列表</returns>
-    private List<SearchResult> SearchCustomCommands(string query)
+    private static SearchResult BuildRow(CommandConfig cmd, double score, string query)
     {
-        var results = new List<SearchResult>();
-        int index = 0;
-
-        // 将用户命令（优先级更高）与内置命令合并搜索
-        var allCommands = _customCommands.Concat(GetBuiltInCommands());
-
-        foreach (var cmd in allCommands)
+        if (cmd.Type.Equals("RecordCommand", StringComparison.OrdinalIgnoreCase))
         {
-            // 确定结果类型和分组
-            var resultType = cmd.Type.ToLowerInvariant() switch
-            {
-                "systemaction" => SearchResultType.SystemAction,
-                "recordcommand" => SearchResultType.RecordCommand,
-                _ => SearchResultType.CustomCommand
-            };
-
-            // 分组：内置命令优先使用 GroupKey；自定义命令用 GroupCommand
-            string groupKey = !string.IsNullOrEmpty(cmd.GroupKey) ? cmd.GroupKey : "GroupCommand";
-            string groupLabel = LocalizationService.Get(groupKey);
-            int groupOrder = GetGroupOrder(groupKey);
-
-            if (string.IsNullOrEmpty(query))
-            {
-                // 查询为空时，返回所有命令（默认匹配分数 1.0）
-                results.Add(new SearchResult
-                {
-                    Index = index++,
-                    Id = $"cmd:{cmd.Keyword}",
-                    Title = cmd.Keyword,
-                    Subtitle = cmd.Name,
-                    Path = cmd.Path,
-                    IconText = GetIconText(cmd),
-                    Type = resultType,
-                    CommandConfig = cmd,
-                    MatchScore = 1.0,
-                    GroupLabel = groupLabel,
-                    GroupOrder = groupOrder
-                });
-            }
-            else
-            {
-                // 根据不同匹配方式计算分数
-                double score = 0;
-
-                if (query.Equals(cmd.Keyword, StringComparison.OrdinalIgnoreCase))
-                    score = 1.00;   // 关键词完全匹配
-                else if (cmd.Keyword.StartsWith(query, StringComparison.OrdinalIgnoreCase))
-                    score = 0.93;   // 关键词前缀匹配（如 "rec" → "record"）
-                else if (!string.IsNullOrEmpty(cmd.Name) && cmd.Name.StartsWith(query, StringComparison.OrdinalIgnoreCase))
-                    score = 0.88;   // 名称前缀匹配
-                else if (cmd.Keyword.Contains(query, StringComparison.OrdinalIgnoreCase))
-                    score = 0.78;   // 关键词包含匹配
-                else if (!string.IsNullOrEmpty(cmd.Name) && cmd.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
-                    score = 0.72;   // 命令名称包含匹配
-                else if (!string.IsNullOrEmpty(cmd.Description) && cmd.Description.Contains(query, StringComparison.OrdinalIgnoreCase))
-                    score = 0.60;   // 命令描述包含匹配
-
-                if (score > 0)
-                {
-                    // record/clip 通过模糊匹配发现后，需构建完整结果
-                    if (resultType == SearchResultType.RecordCommand)
-                    {
-                        var recordResult = BuildRecordCommandResult("");
-                        recordResult.MatchScore = score;
-                        results.Add(recordResult);
-                    }
-                    else
-                    {
-                        results.Add(new SearchResult
-                        {
-                            Index = index++,
-                            Id = $"cmd:{cmd.Keyword}",
-                            Title = cmd.Keyword,
-                            Subtitle = cmd.Name,
-                            Path = cmd.Path,
-                            IconText = GetIconText(cmd),
-                            Type = resultType,
-                            CommandConfig = cmd,
-                            MatchScore = score,
-                            GroupLabel = groupLabel,
-                            GroupOrder = groupOrder
-                        });
-                    }
-                }
-            }
+            var record = BuildRecordCommandResult("");
+            record.MatchScore = score;
+            return record;
         }
-
-        return results;
+        var group = string.IsNullOrEmpty(cmd.GroupKey) ? "GroupCommand" : cmd.GroupKey;
+        var type = cmd.Type.Equals("SystemAction", StringComparison.OrdinalIgnoreCase)
+            ? SearchResultType.SystemAction : SearchResultType.CustomCommand;
+        if (cmd.Keyword == "clip") type = SearchResultType.Suggestion;
+        return new SearchResult
+        {
+            Id = $"cmd:{cmd.Keyword}", Title = cmd.Keyword, Subtitle = cmd.Name,
+            Type = type, Path = cmd.Path, CommandConfig = cmd, MatchScore = score,
+            GroupLabel = LocalizationService.Get(group), GroupOrder = GetGroupOrder(group),
+            QueryMatch = query, Index = 1
+        };
     }
 
-    /// <summary>
-    /// 获取默认搜索结果（当用户未输入任何查询时显示）。
-    /// 优先展示最近使用过的命令，剩余位置用用户命令和内置命令补充，最多返回 MaxResults 条。
-    /// </summary>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>默认展示的搜索结果列表（最近使用优先）</returns>
-    private async Task<List<SearchResult>> GetDefaultResultsAsync(CancellationToken cancellationToken)
-    {
-        var results = new List<SearchResult>();
-        var allCommands = _customCommands.Concat(GetBuiltInCommands()).ToList();
-
-        // 将所有命令按关键字索引，方便按使用记录 ID 查找。
-        var commandByKey = BuildCommandIndex(allCommands);
-
-        // ── 1. 优先展示最近使用过的命令 ──────────────────────────
-        var recentIds = _usageTracker.GetRecentItemIds(_maxResults);
-        var addedKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var id in recentIds)
-        {
-            if (commandByKey.TryGetValue(id, out var cmd))
-            {
-                results.Add(BuildDefaultResult(cmd, results.Count + 1));
-                addedKeywords.Add(cmd.Keyword);
-            }
-        }
-
-        // ── 2. 用剩余命令填充，直到达到 MaxResults ───────────────
-        foreach (var cmd in allCommands)
-        {
-            if (results.Count >= _maxResults) break;
-            if (!addedKeywords.Contains(cmd.Keyword))
-            {
-                results.Add(BuildDefaultResult(cmd, results.Count + 1));
-                addedKeywords.Add(cmd.Keyword);
-            }
-        }
-
-        return results;
-    }
+    private List<SearchResult> GetDefaultResults() =>
+        Rank(BuildCommandIndex(_customCommands.Concat(GetBuiltInCommands())).Values
+            .Where(c => c.Enabled && !CommandPolicy.IsProtected(c))
+            .Select(c => BuildRow(c, .5, "")));
 
     /// <summary>
     /// 构建关键字 → 命令 的索引，方便按使用记录 ID（cmd:{Keyword}）查找。
@@ -656,163 +424,42 @@ public class SearchEngine
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>
-    /// 构建默认显示状态下的搜索结果对象（无查询关键字时的展示格式）
-    /// </summary>
-    private SearchResult BuildDefaultResult(CommandConfig cmd, int index)
+    public static double CalculateFuzzyScore(string query, string target) =>
+        SearchResultScorer.Instance.CalculateFuzzyScore(query, target);
+
+    public async Task<bool> ExecuteResultAsync(SearchResult result, string param = "", string query = "",
+        bool alternate = false, Func<CommandConfig, bool>? confirm = null)
     {
-        var typeName = cmd.Type.ToLower() switch
-        {
-            "url" => "🌐 " + cmd.Name,
-            "program" => "📦 " + cmd.Name,
-            "directory" => "📁 " + cmd.Name,
-            "shell" => "⚡ " + cmd.Name,
-            "calculator" => "🔢 " + cmd.Name,
-            _ => cmd.Name
-        };
-
-        return new SearchResult
-        {
-            Index = index,
-            Id = $"cmd:{cmd.Keyword}",
-            Title = cmd.Keyword,
-            Subtitle = typeName,
-            Path = cmd.Path,
-            IconText = GetIconText(cmd),
-            Type = SearchResultType.CustomCommand,
-            CommandConfig = cmd,
-            MatchScore = 0.5,
-            GroupLabel = "",
-            GroupOrder = 0
-        };
-    }
-
-    /// <summary>
-    /// 计算模糊匹配分数
-    /// 用于评估查询字符串与目标字符串的相似程度。
-    /// 匹配逻辑：完全包含(1.0) > 前缀匹配(0.9) > 逐字符顺序匹配(按匹配比例 * 0.7 计算)
-    /// </summary>
-    /// <param name="query">用户输入的搜索关键词</param>
-    /// <param name="target">待匹配的目标字符串（如文件名、应用名称等）</param>
-    /// <returns>匹配分数，范围 0.0 ~ 1.0，分数越高表示匹配度越好</returns>
-    public static double CalculateFuzzyScore(string query, string target)
-    {
-        if (string.IsNullOrEmpty(query) || string.IsNullOrEmpty(target))
-            return 0;
-
-        query = query.ToLower();
-        target = target.ToLower();
-
-        // 完全包含匹配，得分最高
-        if (target.Contains(query)) return 1.0;
-
-        // 前缀匹配
-        if (target.StartsWith(query)) return 0.9;
-
-        // 逐字符顺序模糊匹配：按顺序在目标中查找查询的每个字符
-        int matchedChars = 0;
-        int targetIndex = 0;
-        foreach (char c in query)
-        {
-            int foundIndex = target.IndexOf(c, targetIndex);
-            if (foundIndex >= 0)
-            {
-                matchedChars++;
-                targetIndex = foundIndex + 1;
-            }
-        }
-
-        // 按匹配字符占比计算分数，乘以 0.7 作为模糊匹配的权重折扣
-        return matchedChars > 0 ? (double)matchedChars / query.Length * 0.7 : 0;
-    }
-
-    /// <summary>
-    /// 执行搜索结果对应的操作
-    /// 根据结果类型分派到不同的执行逻辑：文件启动、自定义命令执行等。
-    /// </summary>
-    public async Task<bool> ExecuteResultAsync(SearchResult result, string param = "")
-    {
+        if (!CommandPolicy.Authorize(result, query, confirm ?? (_ => false))) return false;
         switch (result.Type)
         {
             case SearchResultType.Application:
             case SearchResultType.File:
             case SearchResultType.RecentFile:
                 return await LaunchFileAsync(result);
-
             case SearchResultType.Window:
-                // 激活（切换到）对应的系统窗口
-                return _windowManager.ActivateWindow(result);
-
+                return alternate ? _windowManager.OpenAnother(result) : _windowManager.ActivateWindow(result);
+            case SearchResultType.Clipboard:
+            case SearchResultType.Color:
             case SearchResultType.Calculator:
-                // 将计算结果复制到剪贴板
-                var calcOutput = "";
-                if (result.Data is CommandResult cr && cr.Success)
-                    calcOutput = cr.Output;
-                else if (!string.IsNullOrEmpty(result.Subtitle))
-                    calcOutput = result.Subtitle;
-
-                if (!string.IsNullOrEmpty(calcOutput))
-                {
-                    System.Windows.Application.Current.Dispatcher.Invoke(() =>
-                        System.Windows.Clipboard.SetText(calcOutput));
-                    ToastService.Instance.ShowSuccess(LocalizationService.Get("CopiedToClipboard"));
-                }
-                return true;
-
+                return ResultClipboard.Copy(result, alternate);
             case SearchResultType.Command:
-                // PowerShell 命令：搜索阶段仅生成预览项，此处是显式执行路径（Enter / Ctrl+数字）
                 return await ExecutePowerShellResultAsync(result);
-
-            case SearchResultType.WebSearch:
-                return true;
-
             case SearchResultType.CustomCommand:
-                return await ExecuteCustomCommandAsync(result, param);
-
+                return await RunCommandAsync(result, param);
             case SearchResultType.QRCode:
-                // 将二维码图片复制到剪贴板
-                if (result.QRCodeImage != null)
-                {
-                    try
-                    {
-                        System.Windows.Application.Current.Dispatcher.Invoke(() =>
-                        {
-                            // 将 BitmapImage 转换为 BitmapSource 并复制到剪贴板
-                            System.Windows.Clipboard.SetImage(result.QRCodeImage);
-                        });
-                        ToastService.Instance.ShowSuccess(LocalizationService.Get("QRCodeCopied"));
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Error($"Failed to copy QRCode to clipboard: {ex.Message}");
-                        ToastService.Instance.ShowError("复制失败");
-                    }
-                }
+                var image = await Task.Run(() => QRCodeService.Instance.GenerateQRCodeAutoSize(result.QRCodeContent));
+                if (image == null) return false;
+                System.Windows.Clipboard.SetImage(image);
+                ToastService.Instance.ShowSuccess(LocalizationService.Get("QRCodeCopied"));
                 return true;
-
             case SearchResultType.SystemAction:
                 return ExecuteSystemAction(result.Path);
-
-            case SearchResultType.RecordCommand:
-                // RecordCommand 的执行由 MainWindow 直接处理（需要 UI 层配合）
-                System.Windows.Application.Current.Dispatcher.Invoke(() =>
-                {
-                    if (System.Windows.Application.Current.MainWindow is Views.MainWindow mw)
-                        mw.StartRecordingFromResult(result);
-                });
-                return true;
-
             default:
                 return false;
         }
     }
 
-    /// <summary>
-    /// 显式执行 PowerShell 命令结果（用户按 Enter / Ctrl+数字 后调用）。
-    /// 执行失败或超时通过 Toast 提示且返回 false（不关闭窗口）；成功且输出非空时将输出复制到剪贴板。
-    /// </summary>
-    /// <param name="result">搜索阶段构造的 PowerShell 命令预览结果</param>
-    /// <returns>命令是否成功执行</returns>
     private async Task<bool> ExecutePowerShellResultAsync(SearchResult result)
     {
         var command = result.Path;
@@ -919,32 +566,11 @@ public class SearchEngine
 
         switch (action?.ToLower())
         {
-            case "setting":
-                // 打开设置窗口
-                app.Dispatcher.Invoke(() =>
-                {
-                    var settingsWin = new Views.CommandSettingsWindow(this) { Owner = mainWindow };
-                    // 获取当前主题状态
-                    var config = ConfigLoader.Load();
-                    bool isDark = config.Theme?.Equals("Dark", StringComparison.OrdinalIgnoreCase) ?? false;
-                    settingsWin.SetDarkTheme(isDark);
-                    settingsWin.ShowDialog();
-                });
-                return true;
-
             case "about":
                 // 显示关于信息（使用 Toast）
                 app.Dispatcher.Invoke(() =>
                 {
                     ToastService.Instance.ShowInfo($"{LocalizationService.Get("Author")}: yeal911\n{LocalizationService.Get("Email")}: yeal91117@gmail.com", 3.0);
-                });
-                return true;
-
-            case "exit":
-                // 退出程序
-                app.Dispatcher.Invoke(() =>
-                {
-                    app.Shutdown();
                 });
                 return true;
 
@@ -1043,7 +669,7 @@ public class SearchEngine
                 {
                     Logger.Debug("[winrecord] 所有方法都失败，显示提示");
                     System.Windows.Application.Current.Dispatcher.Invoke(() =>
-                        ToastService.Instance.ShowWarning("Windows 录音机未安装，请从 Microsoft Store 搜索「录音机」下载"));
+                        ToastService.Instance.ShowWarning(LocalizationService.Get("RecorderMissing")));
                 }
                 return true;
 
@@ -1060,45 +686,12 @@ public class SearchEngine
     /// <param name="result">包含命令配置的搜索结果</param>
     /// <param name="param">用户传入的参数，用于替换命令路径和参数中的占位符</param>
     /// <returns>命令执行是否成功</returns>
-    public async Task<bool> ExecuteCustomCommandAsync(SearchResult result, string param)
+    private async Task<bool> RunCommandAsync(SearchResult result, string param)
     {
-        Logger.Debug($"ExecuteCustomCommandAsync called: Keyword={result.CommandConfig?.Keyword}, Type={result.CommandConfig?.Type}, Param='{param}'");
-
-        if (result.CommandConfig == null)
-        {
-            Logger.Debug("ExecuteCustomCommandAsync: CommandConfig is null!");
-            return false;
-        }
-
-        var cmd = result.CommandConfig;
-
-        // 检查命令是否已启用
-        if (!cmd.Enabled)
-        {
-            Logger.Warn($"Command is disabled: {cmd.Keyword}");
-            return false;
-        }
-
-        Logger.Debug($"ExecuteCustomCommandAsync: Executing {cmd.Type} with Path='{cmd.Path}', Arguments='{cmd.Arguments}'");
-
+        if (result.CommandConfig is not { Enabled: true } cmd) return false;
         try
         {
-            // 替换路径和参数中的参数占位符（支持自定义占位符和内置占位符）
-            var placeholder = !string.IsNullOrEmpty(cmd.ParamPlaceholder) ? cmd.ParamPlaceholder : "{param}";
-            var processedPath = cmd.Path
-                .Replace(placeholder, param)
-                .Replace("{param}", param)
-                .Replace("{query}", param)
-                .Replace("{%p}", param);
-
-            var processedArgs = cmd.Arguments
-                .Replace(placeholder, param)
-                .Replace("{param}", param)
-                .Replace("{query}", param)
-                .Replace("{%p}", param);
-
-            Logger.Debug($"ExecuteCustomCommandAsync: After replace - processedPath='{processedPath}', processedArgs='{processedArgs}'");
-
+            var (processedPath, processedArgs) = CommandPolicy.Expand(cmd, param);
             switch (cmd.Type.ToLower())
             {
                 // URL 类型：使用默认浏览器打开网址
@@ -1115,7 +708,7 @@ public class SearchEngine
                     // 如果文件不存在且不是绝对路径，尝试在 PATH 环境变量中查找
                     if (!File.Exists(programPath) && !Path.IsPathRooted(programPath))
                     {
-                        programPath = FindInPath(programPath);
+                        programPath = _pathCache.FindInPath(programPath) ?? programPath;
                     }
 
                     var psi = new ProcessStartInfo
@@ -1164,7 +757,6 @@ public class SearchEngine
                         if (!string.IsNullOrEmpty(processedArgs))
                             shellCmd += " " + processedArgs;
 
-                        Logger.Debug($"ExecuteCustomCommandAsync Shell: shellCmd='{shellCmd}', RunHidden={cmd.RunHidden}");
 
                         ProcessStartInfo shellPsi;
                         if (cmd.RunHidden)
@@ -1196,22 +788,20 @@ public class SearchEngine
                             };
                         }
 
-                        Logger.Debug($"ExecuteCustomCommandAsync Shell: Starting process with FileName='{shellPsi.FileName}', Arguments='{shellPsi.Arguments}'");
 
                         // 启动进程后不等待完成（即发即忘，提升响应速度）
                         var process = Process.Start(shellPsi);
-                        Logger.Debug($"ExecuteCustomCommandAsync Shell: Process started, Id={process?.Id}");
+
                         _usageTracker.RecordUsage(result.Id);
                         return true;
                     }
 
                 // 计算器类型：对表达式求值
                 case "calculator":
-                    var calcResult = CalculateInternal(processedPath);
-                    Logger.Debug($"Calculator result: {calcResult}");
-                    return true;
+                    var calcResult = CommandRouter.Calculate(processedPath);
+                    if (!calcResult.CanExecute) ToastService.Instance.ShowError(calcResult.Subtitle);
+                    return ResultClipboard.Copy(calcResult, false);
 
-                // 系统操作类型：设置、关于、切换语言等
                 case "systemaction":
                     return ExecuteSystemAction(processedPath);
 
@@ -1227,87 +817,6 @@ public class SearchEngine
         }
     }
 
-    /// <summary>
-    /// 在 PATH 环境变量中查找可执行文件（带缓存）
-    /// </summary>
-    private static readonly Dictionary<string, string?> PathCache = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// 在系统 PATH 环境变量的各个目录中搜索指定的可执行文件
-    /// 搜索结果会被缓存，避免重复遍历文件系统。
-    /// </summary>
-    /// <param name="executable">可执行文件名（如 "notepad.exe" 或 "notepad"）</param>
-    /// <returns>找到的完整文件路径；未找到则返回 null</returns>
-    private string? FindInPath(string executable)
-    {
-        if (string.IsNullOrEmpty(executable)) return null;
-
-        // 优先从缓存中查找
-        if (PathCache.TryGetValue(executable, out var cached))
-            return cached;
-
-        var pathEnv = Environment.GetEnvironmentVariable("PATH");
-        if (string.IsNullOrEmpty(pathEnv)) return null;
-
-        string? result = null;
-        foreach (var path in pathEnv.Split(';'))
-        {
-            try
-            {
-                if (string.IsNullOrEmpty(path)) continue;
-
-                // 直接拼接路径检查是否存在
-                var fullPath = Path.Combine(path, executable);
-                if (File.Exists(fullPath))
-                {
-                    result = fullPath;
-                    break;
-                }
-
-                // 自动补充 .exe 扩展名再次查找
-                fullPath = Path.Combine(path, executable + ".exe");
-                if (File.Exists(fullPath))
-                {
-                    result = fullPath;
-                    break;
-                }
-            }
-            catch { }
-        }
-
-        // 将结果写入缓存（包括未找到的情况，避免重复搜索）
-        PathCache[executable] = result;
-        return result;
-    }
-
-    /// <summary>
-    /// 内部计算器方法，对数学表达式进行求值
-    /// 先通过正则过滤非法字符（仅保留数字和运算符），然后使用 DataTable.Compute 求值。
-    /// </summary>
-    /// <param name="expression">待计算的数学表达式字符串</param>
-    /// <returns>计算结果的字符串表示；计算失败时返回 "Error"</returns>
-    private string CalculateInternal(string expression)
-    {
-        try
-        {
-            // 过滤掉非数学字符，仅保留数字和运算符
-            string sanitized = Regex.Replace(expression, @"[^0-9+\-*/().%^]", "");
-            var computed = new System.Data.DataTable().Compute(sanitized, null);
-            return computed.ToString() ?? "Error";
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn($"Calculation error: {ex.Message}");
-            return "Error";
-        }
-    }
-
-    /// <summary>
-    /// 启动文件或应用程序
-    /// 使用系统默认程序打开指定路径的文件，并记录使用次数。
-    /// </summary>
-    /// <param name="result">包含文件路径的搜索结果</param>
-    /// <returns>启动是否成功</returns>
     private async Task<bool> LaunchFileAsync(SearchResult result)
     {
         try

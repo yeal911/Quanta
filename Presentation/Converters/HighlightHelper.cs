@@ -2,7 +2,7 @@
 // 文件名: HighlightHelper.cs
 // 文件用途: 提供 TextBlock 搜索关键字高亮的附加属性。
 //          通过 HighlightHelper.Text 和 HighlightHelper.Query 两个附加属性，
-//          自动将 TextBlock 中与搜索词匹配的字符以橙色加粗方式高亮显示。
+//          自动将 TextBlock 中与搜索词匹配的字符以主题色加粗方式高亮显示。
 // ============================================================================
 
 using System.Windows;
@@ -78,9 +78,6 @@ public static class HighlightHelper
             return;
         }
 
-        // 高亮颜色：深橙色，与蓝色关键字形成对比
-        var highlightBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(230, 81, 0));
-
         var matchSet = new HashSet<int>(matchedIndices);
         int pos = 0;
 
@@ -92,11 +89,9 @@ public static class HighlightHelper
                 int end = pos;
                 while (end < text.Length && matchSet.Contains(end)) end++;
 
-                tb.Inlines.Add(new Run(text.Substring(pos, end - pos))
-                {
-                    Foreground = highlightBrush,
-                    FontWeight = FontWeights.Bold
-                });
+                var run = new Run(text.Substring(pos, end - pos)) { FontWeight = FontWeights.SemiBold };
+                run.SetResourceReference(Run.ForegroundProperty, "MatchText");
+                tb.Inlines.Add(run);
                 pos = end;
             }
             else

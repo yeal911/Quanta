@@ -216,9 +216,7 @@ public partial class RecordingOverlayWindow : Window
 
     private void PositionWindow()
     {
-        var screen = SystemParameters.WorkArea;
-        Left = screen.Right - Width - 100;
-        Top = (screen.Height - Height) / 2;
+        WindowPlacement.Place(this, new System.Windows.Interop.WindowInteropHelper(System.Windows.Application.Current.MainWindow).Handle, true);
     }
 
     // ── WriteableBitmap 像素操作 ─────────────────────────────────────
@@ -417,6 +415,7 @@ public partial class RecordingOverlayWindow : Window
     /// </summary>
     private void AnimateIconTransition(Action swapPixels)
     {
+        if (Infrastructure.Storage.ConfigLoader.Load().AppSettings.ReduceMotion || !SystemParameters.ClientAreaAnimation) { swapPixels(); return; }
         // 先停止任何正在进行的动画，确保从干净状态开始
         RecordingIcon.BeginAnimation(UIElement.OpacityProperty, null);
         IconScaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, null);
@@ -583,6 +582,8 @@ public partial class RecordingOverlayWindow : Window
     private async void DropButton_Click(object sender, RoutedEventArgs e)
     {
         Logger.Debug("RecordingOverlayWindow: DropButton clicked");
+        if (!ActionDialog.Show(this, Title, LocalizationService.Get("RecordDropTooltip"),
+            LocalizationService.Get("Delete"), "Cancel")) return;
         _isDiscarding = true;
         PauseButton.IsEnabled = false;
         ResumeButton.IsEnabled = false;
@@ -789,6 +790,7 @@ public partial class RecordingOverlayWindow : Window
     {
         Dispatcher.InvokeAsync(() =>
         {
+            Level.Value = e.Peak;
             var dur = e.Duration;
             InfoTextBlock.Text = $"{(int)dur.TotalMinutes:D2}:{dur.Seconds:D2} | {e.EstimatedCompressedDisplay}";
         });
@@ -802,6 +804,8 @@ public partial class RecordingOverlayWindow : Window
             switch (state)
             {
                 case RecordingState.Recording:
+                    PauseButton.Visibility = Visibility.Visible;
+                    ResumeButton.Visibility = Visibility.Collapsed;
                     ShowRecordingIcon();
                     PauseButton.IsEnabled = true;
                     ResumeButton.IsEnabled = false;
@@ -810,6 +814,9 @@ public partial class RecordingOverlayWindow : Window
                     break;
 
                 case RecordingState.Paused:
+                    Level.Value = 0;
+                    PauseButton.Visibility = Visibility.Collapsed;
+                    ResumeButton.Visibility = Visibility.Visible;
                     ShowPauseIcon();
                     PauseButton.IsEnabled = false;
                     ResumeButton.IsEnabled = true;
@@ -840,8 +847,9 @@ public partial class RecordingOverlayWindow : Window
         Logger.Error($"RecordingOverlayWindow: Error: {message}");
         Dispatcher.InvokeAsync(() =>
         {
-            ToastService.Instance.ShowError(message);
-            Close();
+            System.Windows.MessageBox.Show(message, LocalizationService.Get("RecordSaveFailed"),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (IsVisible) Close();
         });
     }
 

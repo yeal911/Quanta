@@ -134,25 +134,17 @@ public class ToastService : IToastService
     /// <returns>创建好的 Toast 窗口对象</returns>
     private Window CreateToastWindow(string message, IToastService.ToastType type)
     {
-        var (bgColor, icon, iconColor) = GetToastStyle(type);
-
-        // 根据主题调整背景色和文字色
-        // 白色主题：Toast背景黑色，文字白色
-        // 黑色主题：Toast背景白色，文字黑色
-        Brush toastBackground;
-        Brush messageForeground;
-        if (_isDarkTheme)
+        var (icon, key) = type switch
         {
-            // 深色主题：深色背景，浅色文字
-            toastBackground = new SolidColorBrush(Color.FromRgb(30, 30, 30));
-            messageForeground = new SolidColorBrush(Color.FromRgb(255, 255, 255));
-        }
-        else
-        {
-            // 浅色主题：浅色背景，深色文字
-            toastBackground = new SolidColorBrush(Color.FromRgb(255, 255, 255));
-            messageForeground = new SolidColorBrush(Color.FromRgb(0, 0, 0));
-        }
+            IToastService.ToastType.Success => ("✓", "AccentGreenText"),
+            IToastService.ToastType.Error => ("✕", "AccentRedText"),
+            IToastService.ToastType.Warning => ("⚠", "AccentOrangeText"),
+            _ => ("ⓘ", "AccentBlueText")
+        };
+        Brush Resource(string name) => (Brush)Application.Current.FindResource(name);
+        var toastBackground = Resource("WindowBackground");
+        var messageForeground = Resource("PrimaryText");
+        var iconColor = Resource(key);
 
         var window = new Window
         {
@@ -160,6 +152,7 @@ public class ToastService : IToastService
             AllowsTransparency = true,
             Background = Brushes.Transparent,
             Topmost = true,
+            ShowActivated = false,
             ShowInTaskbar = false,
             Width = 320,
             Height = 50,
@@ -181,7 +174,7 @@ public class ToastService : IToastService
             CornerRadius = new CornerRadius(8),
             Effect = new System.Windows.Media.Effects.DropShadowEffect
             {
-                Color = Colors.Black,
+                Color = ((SolidColorBrush)Resource("ShadowBrush")).Color,
                 BlurRadius = 15,
                 ShadowDepth = 2,
                 Opacity = 0.3
@@ -226,22 +219,6 @@ public class ToastService : IToastService
     }
 
     /// <summary>
-    /// 根据通知类型获取对应的样式配置（背景色、图标字符、图标颜色）
-    /// </summary>
-    /// <param name="type">通知类型</param>
-    /// <returns>包含背景画刷、图标字符和图标颜色画刷的元组</returns>
-    private (Brush bg, string icon, Brush iconColor) GetToastStyle(IToastService.ToastType type)
-    {
-        return type switch
-        {
-            IToastService.ToastType.Success => (new SolidColorBrush(Color.FromRgb(72, 187, 120)), "✓", new SolidColorBrush(Color.FromRgb(72, 187, 120))),
-            IToastService.ToastType.Error => (new SolidColorBrush(Color.FromRgb(245, 101, 101)), "✕", new SolidColorBrush(Color.FromRgb(245, 101, 101))),
-            IToastService.ToastType.Warning => (new SolidColorBrush(Color.FromRgb(234, 179, 8)), "⚠", new SolidColorBrush(Color.FromRgb(234, 179, 8))),
-            _ => (new SolidColorBrush(Color.FromRgb(66, 153, 225)), "ℹ", new SolidColorBrush(Color.FromRgb(66, 153, 225)))
-        };
-    }
-
-    /// <summary>
     /// 显示 Toast 窗口，包含定位、淡入动画、自动消失定时器和点击关闭逻辑。
     /// Toast 会尝试居中显示在当前可见的应用窗口上，如果没有可见窗口则居中显示在屏幕上。
     /// </summary>
@@ -277,8 +254,7 @@ public class ToastService : IToastService
         else
         {
             // 没有可见窗口时，居中显示在屏幕工作区
-            toast.Left = (SystemParameters.WorkArea.Width - toast.Width) / 2;
-            toast.Top = (SystemParameters.WorkArea.Height - toast.Height) / 2;
+            WindowPlacement.Place(toast, Infrastructure.System.PasteTarget.Capture().Window, true);
         }
 
         toast.Show();

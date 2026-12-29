@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Recording"
-        Width="185" Height="155"
+        Width="238" Height="228"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -58,10 +58,10 @@
 
                 <!-- 按钮容器：内层高透明背景 -->
                 <Border Background="{DynamicResource OverlayPanelInnerBackground}" CornerRadius="3" Padding="1,1" Margin="0,0,0,3"
-                        HorizontalAlignment="Center" Width="125">
+                        HorizontalAlignment="Center" Width="202">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <Button x:Name="PauseButton" Width="24" Height="24" Padding="0" Margin="0.2,0,0.2,0"
-                                FocusVisualStyle="{x:Null}" Click="PauseButton_Click" IsEnabled="False">
+                        <Button x:Name="PauseButton" AutomationProperties.Name="{Binding ToolTip.Content, RelativeSource={RelativeSource Self}}" Width="38" Height="34" Padding="0" Margin="0.2,0,0.2,0"
+                                FocusVisualStyle="{StaticResource FocusRing}" Click="PauseButton_Click" IsEnabled="False">
                             <Button.ToolTip><ToolTip x:Name="PauseTooltip"/></Button.ToolTip>
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
@@ -78,8 +78,8 @@
                                 </ControlTemplate>
                             </Button.Template>
                         </Button>
-                        <Button x:Name="ResumeButton" Width="24" Height="24" Padding="0" Margin="0.2,0,0.2,0"
-                                FocusVisualStyle="{x:Null}" Click="ResumeButton_Click" IsEnabled="False">
+                        <Button x:Name="ResumeButton" AutomationProperties.Name="{Binding ToolTip.Content, RelativeSource={RelativeSource Self}}" Visibility="Collapsed" Width="38" Height="34" Padding="0" Margin="0.2,0,0.2,0"
+                                FocusVisualStyle="{StaticResource FocusRing}" Click="ResumeButton_Click" IsEnabled="False">
                             <Button.ToolTip><ToolTip x:Name="ResumeTooltip"/></Button.ToolTip>
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
@@ -96,8 +96,8 @@
                                 </ControlTemplate>
                             </Button.Template>
                         </Button>
-                        <Button x:Name="StopButton" Width="24" Height="24" Padding="0" Margin="0.2,0,0.2,0"
-                                FocusVisualStyle="{x:Null}" Click="StopButton_Click" IsEnabled="False">
+                        <Button x:Name="StopButton" AutomationProperties.Name="{Binding ToolTip.Content, RelativeSource={RelativeSource Self}}" Width="38" Height="34" Padding="0" Margin="0.2,0,0.2,0"
+                                FocusVisualStyle="{StaticResource FocusRing}" Click="StopButton_Click" IsEnabled="False">
                             <Button.ToolTip><ToolTip x:Name="StopTooltip"/></Button.ToolTip>
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
@@ -114,8 +114,8 @@
                                 </ControlTemplate>
                             </Button.Template>
                         </Button>
-                        <Button x:Name="DropButton" Width="24" Height="24" Padding="0" Margin="0.2,0,0.2,0"
-                                FocusVisualStyle="{x:Null}" Click="DropButton_Click" IsEnabled="False">
+                        <Button x:Name="DropButton" AutomationProperties.Name="{Binding ToolTip.Content, RelativeSource={RelativeSource Self}}" Width="38" Height="34" Padding="0" Margin="0.2,0,0.2,0"
+                                FocusVisualStyle="{StaticResource FocusRing}" Click="DropButton_Click" IsEnabled="False">
                             <Button.ToolTip><ToolTip x:Name="DropTooltip"/></Button.ToolTip>
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
@@ -132,8 +132,8 @@
                                 </ControlTemplate>
                             </Button.Template>
                         </Button>
-                        <Button x:Name="HideButton" Width="24" Height="24" Padding="0" Margin="0.2,0,0.2,0"
-                                FocusVisualStyle="{x:Null}" Click="HideButton_Click">
+                        <Button x:Name="HideButton" AutomationProperties.Name="{Binding ToolTip.Content, RelativeSource={RelativeSource Self}}" Width="38" Height="34" Padding="0" Margin="0.2,0,0.2,0"
+                                FocusVisualStyle="{StaticResource FocusRing}" Click="HideButton_Click">
                             <Button.ToolTip><ToolTip x:Name="HideTooltip"/></Button.ToolTip>
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
@@ -153,26 +153,28 @@
                 </Border>
 
                 <!-- 信息行：内层高透明背景，点击打开录音目录 -->
-                <Border Background="{DynamicResource OverlayPanelInnerBackground}" CornerRadius="3" Height="22" Padding="6,3"
+                <Border Background="{DynamicResource OverlayPanelInnerBackground}" CornerRadius="3" Height="34" Padding="6,3"
                         Margin="0,0,0,3" Cursor="Hand" MouseLeftButtonDown="InfoBox_Click"
-                        HorizontalAlignment="Center" Width="125">
+                        HorizontalAlignment="Center" Width="202">
                     <Border.ToolTip><ToolTip x:Name="InfoTooltip"/></Border.ToolTip>
                     <TextBlock x:Name="InfoTextBlock" Text="00:00 | 0 KB"
-                               Foreground="{DynamicResource OverlayText}" FontSize="9" FontFamily="Consolas"
+                               Foreground="{DynamicResource OverlayText}" FontSize="16" FontFamily="Consolas"
                                TextAlignment="Center" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                 </Border>
 
+                <ProgressBar x:Name="Level" Height="4" Maximum="1" Width="196" Margin="0,2,0,5"
+                             Background="{DynamicResource OverlayPanelInnerBackground}" Foreground="{DynamicResource AccentGreenText}" BorderThickness="0"/>
                 <!-- 设备信息行：内层高透明背景，文字居左，鼠标悬停 tooltip 显示全名 -->
                 <Border x:Name="DeviceInfoBorder" Background="{DynamicResource OverlayPanelInnerBackground}" CornerRadius="3"
                         Padding="6,3" Margin="0,0,0,0" Visibility="Collapsed"
-                        HorizontalAlignment="Center" Width="125">
+                        HorizontalAlignment="Center" Width="202">
                     <StackPanel>
                         <TextBlock x:Name="MicDeviceText"
-                                   Foreground="{DynamicResource OverlayText}" FontSize="8" FontFamily="Consolas"
+                                   Foreground="{DynamicResource OverlayText}" FontSize="12" FontFamily="Consolas"
                                    TextTrimming="CharacterEllipsis" TextAlignment="Left"
                                    HorizontalAlignment="Stretch" Visibility="Collapsed"/>
                         <TextBlock x:Name="SpeakerDeviceText"
-                                   Foreground="{DynamicResource OverlayText}" FontSize="8" FontFamily="Consolas"
+                                   Foreground="{DynamicResource OverlayText}" FontSize="12" FontFamily="Consolas"
                                    TextTrimming="CharacterEllipsis" TextAlignment="Left"
                                    HorizontalAlignment="Stretch" Visibility="Collapsed"/>
                     </StackPanel>

@@ -17,6 +17,7 @@ using Quanta.Core.Config;
 using Quanta.Core.Interfaces;
 using Quanta.Domain.Search;
 using Quanta.Infrastructure.Logging;
+using Quanta.Infrastructure.System;
 using Quanta.Presentation.Helpers;
 
 namespace Quanta.Presentation.ViewModels;
@@ -61,7 +62,42 @@ public partial class MainViewModel : ObservableObject
     private HotkeyConfig? _hotkeyConfig;
 
     /// <summary>执行完毕后是否需要向前台窗口发送 Ctrl+V 粘贴</summary>
-    private bool _pendingPaste;
+    private uint _pasteSequence;
+    private long _generation;
+    private string? _lockedId;
+    private bool _executing;
+    public Func<CommandConfig, bool>? ConfirmAction { get; set; }
+    public Func<SearchResult, Task<bool>>? StartRecording { get; set; }
+    public Action? OpenSettings { get; set; }
+    public Func<bool>? ConfirmSaveAndExit { get; set; }
+    public string InputText
+    {
+        get => IsParamMode ? CommandParam : SearchText;
+        set { if (IsParamMode) CommandParam = value; else SearchText = value; }
+    }
+
+    public string Hint
+    {
+        get
+        {
+            var row = SelectedResult;
+            if (row == null) return IsLoading ? "…" : LocalizationService.Get("TraySettings") + "   Ctrl+,";
+            if (!row.CanExecute) return "";
+            if (row.RequiresConfirmation && !CommandPolicy.IsExact(row, SearchText))
+                return LocalizationService.Get("ExactKeyword", row.Title);
+            string key = row.Type switch
+            {
+                SearchResultType.Clipboard => "ClipHint",
+                SearchResultType.Suggestion => "CompleteHint",
+                SearchResultType.RecordCommand => "RecordCommandDesc",
+                SearchResultType.Window => "WindowHint",
+                _ when row.AlternateCopy != null => "AlternateHint",
+                _ when row.CopyValue != null || row.Type == SearchResultType.QRCode => "CopyHint",
+                _ => "RunHint"
+            };
+            return "Enter  " + LocalizationService.Get(key) + (row.HasParameter && !IsParamMode ? "    ·    Tab  " + LocalizationService.Get("Arguments") : "");
+        }
+    }
 
     /// <summary>搜索框中的文本内容</summary>
     [ObservableProperty]
@@ -155,7 +191,7 @@ public partial class MainViewModel : ObservableObject
 
         // 构建带分组描述的结果视图（按 GroupLabel 分组，空 GroupLabel 归为同一组不显示标题）
         ResultsView = CollectionViewSource.GetDefaultView(Results);
-        ResultsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(SearchResult.GroupLabel)));
+
 
         // 转发热键按下事件，视图层无需直接依赖 HotkeyManager
         _hotkeyManager.HotkeyPressed += (s, e) => HotkeyPressed?.Invoke(s, e);
@@ -173,21 +209,10 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(DisplayText));
         OnPropertyChanged(nameof(IsPlaceholderVisible));
 
-        if (IsParamMode && CommandKeyword != "record")
-        {
-            CommandParam = value;
-        }
-
-        // record 参数模式需要实时搜索以更新文件名预览；其他参数模式不触发搜索
-        if (!IsParamMode || CommandKeyword == "record")
-        {
-            _ = SearchAsync();
-        }
+        OnPropertyChanged(nameof(InputText));
+        if (!IsParamMode) _ = SearchAsync();
     }
 
-    /// <summary>
-    /// 命令关键字变更时触发，通知 DisplayText 更新。
-    /// </summary>
     partial void OnCommandKeywordChanged(string value)
     {
         OnPropertyChanged(nameof(DisplayText));
@@ -201,17 +226,14 @@ public partial class MainViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(DisplayText));
         // record 参数模式：同步 SearchText 触发 SearchAsync，使搜索结果显示录音命令
-        if (IsParamMode && CommandKeyword == "record")
-        {
-            SearchText = string.IsNullOrEmpty(value) ? "record" : "record " + value;
-        }
+        OnPropertyChanged(nameof(InputText));
+        if (IsParamMode && SelectedResult?.RecordData is { } data) data.FilePrefix = value;
     }
 
-    /// <summary>
-    /// 参数模式切换时触发，通知 DisplayText 与占位符可见性更新。
-    /// </summary>
     partial void OnIsParamModeChanged(bool value)
     {
+        OnPropertyChanged(nameof(InputText));
+        OnPropertyChanged(nameof(Hint));
         OnPropertyChanged(nameof(DisplayText));
         OnPropertyChanged(nameof(IsPlaceholderVisible));
     }
@@ -221,6 +243,7 @@ public partial class MainViewModel : ObservableObject
     /// </summary>
     partial void OnSelectedResultChanged(SearchResult? value)
     {
+        OnPropertyChanged(nameof(Hint));
         ExecuteSelectedCommand.NotifyCanExecuteChanged();
     }
 
@@ -241,71 +264,68 @@ public partial class MainViewModel : ObservableObject
     /// 剪贴板历史项执行后标记待粘贴；执行成功后自动清空搜索状态并请求隐藏窗口。
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanExecuteSelected))]
-    private async Task ExecuteSelectedAsync()
+    private Task ExecuteSelectedAsync() => ActivateAsync(false);
+
+    public async Task ActivateAsync(bool alternate)
     {
-        if (SelectedResult == null)
+        if (!CanExecuteSelected() || SelectedResult is not { } row) return;
+        var version = _generation;
+        _executing = true;
+        try
         {
-            Logger.Debug("ExecuteSelectedAsync: SelectedResult is null!");
-            return;
+            if (row.Type == SearchResultType.Suggestion)
+            {
+                SearchText = row.Title + " ";
+                return;
+            }
+            if (row.Type == SearchResultType.SystemAction)
+            {
+                if (row.Path == "setting") { OpenSettings?.Invoke(); return; }
+                if (row.Path == "exit") { await ExitApplicationAsync(); return; }
+            }
+            if (row.RequiresConfirmation && !CommandPolicy.IsExact(row, SearchText))
+            {
+                ToastService.Instance.ShowWarning(Hint);
+                return;
+            }
+            bool success = row.Type == SearchResultType.RecordCommand
+                ? StartRecording != null && await StartRecording(row)
+                : await _searchEngine.ExecuteResultAsync(row,
+                    IsParamMode ? CommandParam : row.InlineParameter ?? "", SearchText, alternate, ConfirmAction);
+            if (success && version == _generation)
+            {
+                if (alternate && row.Type == SearchResultType.Clipboard)
+                    _pasteSequence = PasteTarget.GetClipboardSequenceNumber();
+                ClearSearch();
+                HideRequested?.Invoke(this, EventArgs.Empty);
+            }
+            else if (!success && row.Type == SearchResultType.Window)
+                ToastService.Instance.ShowWarning(LocalizationService.Get("ActionFailed"));
         }
-
-        Logger.Debug($"ExecuteSelectedAsync: IsParamMode={IsParamMode}, Type={SelectedResult.Type}, CommandParam='{CommandParam}'");
-
-        // 剪贴板历史项：执行后自动粘贴到前台窗口
-        if (SelectedResult.GroupLabel == LocalizationService.Get("GroupClip"))
-            _pendingPaste = true;
-
-        bool success;
-        if (IsParamMode && SelectedResult.Type == SearchResultType.CustomCommand)
+        catch (Exception ex)
         {
-            Logger.Debug("ExecuteSelectedAsync: Using ExecuteCustomCommandAsync");
-            success = await _searchEngine.ExecuteCustomCommandAsync(SelectedResult, CommandParam);
+            Logger.Warn($"Launcher action failed ({ex.GetType().Name})");
+            ToastService.Instance.ShowError(LocalizationService.Get("ActionFailed"));
         }
-        else
-        {
-            Logger.Debug("ExecuteSelectedAsync: Using ExecuteResultAsync");
-            success = await _searchEngine.ExecuteResultAsync(SelectedResult, "");
-        }
-
-        if (success)
-        {
-            ClearSearch();
-        }
-
-        // 执行成功后搜索文本被清空，此时请求视图隐藏窗口
-        if (string.IsNullOrEmpty(SearchText))
-        {
-            HideRequested?.Invoke(this, EventArgs.Empty);
-        }
+        finally { _executing = false; }
     }
 
-    /// <summary>
-    /// 判断是否有选中的结果可供执行。
-    /// </summary>
-    /// <returns>如果有选中的结果返回 true</returns>
-    private bool CanExecuteSelected() => SelectedResult != null;
+    private bool CanExecuteSelected() => !_executing && SelectedResult is { CanExecute: true } row &&
+        Results.Contains(row) && (!IsParamMode || row.Id == _lockedId);
 
-    /// <summary>
-    /// 按索引快速执行搜索结果（Ctrl+数字 快捷键）。
-    /// </summary>
-    /// <param name="index">结果列表中的索引（0 起）</param>
     [RelayCommand]
     private void ExecuteByIndex(int index)
     {
-        if (index >= 0 && index < Results.Count)
-        {
-            SelectedIndex = index;
-            ExecuteSelectedCommand.Execute(null);
-        }
+        if (!HasResults() || index < 0 || index >= Results.Count) return;
+        SelectedIndex = index;
+        SelectedResult = Results[index];
+        if (ExecuteSelectedCommand.CanExecute(null)) ExecuteSelectedCommand.Execute(null);
     }
 
-    /// <summary>
-    /// 选择结果列表中的下一项（循环选择）。
-    /// </summary>
     [RelayCommand(CanExecute = nameof(HasResults))]
     private void SelectNext()
     {
-        if (Results.Count > 0)
+        if (HasResults())
         {
             SelectedIndex = (SelectedIndex + 1) % Results.Count;
         }
@@ -317,7 +337,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(HasResults))]
     private void SelectPrevious()
     {
-        if (Results.Count > 0)
+        if (HasResults())
         {
             SelectedIndex = SelectedIndex <= 0 ? Results.Count - 1 : SelectedIndex - 1;
         }
@@ -327,7 +347,7 @@ public partial class MainViewModel : ObservableObject
     /// 判断结果列表是否非空。
     /// </summary>
     /// <returns>有结果时返回 true</returns>
-    private bool HasResults() => Results.Count > 0;
+    private bool HasResults() => !IsParamMode && !_executing && Results.Count > 0;
 
     /// <summary>
     /// 计算 Tab 键应触发的动作：优先匹配自定义命令进入参数模式，
@@ -336,90 +356,71 @@ public partial class MainViewModel : ObservableObject
     /// <returns>动作类型及自定义命令关键字（仅 EnterParamMode 时非空）</returns>
     public (TabAction Action, string? Keyword) GetTabAction()
     {
-        string? matchedKeyword = null;
-        bool hasRecordCommand = false;
-        foreach (var result in Results)
-        {
-            if (result.Type == SearchResultType.CustomCommand)
-            {
-                matchedKeyword = result.Title;
-                break;
-            }
-            if (result.Type == SearchResultType.RecordCommand)
-            {
-                hasRecordCommand = true;
-            }
-        }
-
-        if (matchedKeyword != null)
-            return (TabAction.EnterParamMode, matchedKeyword);
-        if (hasRecordCommand)
-            return (TabAction.EnterRecordParamMode, null);
-        return (TabAction.SelectNext, null);
+        if (SelectedResult?.HasParameter != true) return (TabAction.SelectNext, null);
+        return SelectedResult.Type == SearchResultType.RecordCommand
+            ? (TabAction.EnterRecordParamMode, "record")
+            : (TabAction.EnterParamMode, SelectedResult.Title);
     }
 
-    /// <summary>
-    /// 切换到参数输入模式，设置命令关键字并清空参数。
-    /// </summary>
-    /// <param name="keyword">要进入参数模式的命令关键字</param>
     [RelayCommand]
     private void SwitchToParamMode(string keyword)
     {
+        if (!HasResults() || SelectedResult is not { HasParameter: true } row) return;
+        CancelSearch();
+        _lockedId = row.Id;
         CommandKeyword = keyword;
+        CommandParam = row.InlineParameter ?? row.RecordData?.FilePrefix ?? "";
         IsParamMode = true;
-        CommandParam = "";
+        ReplaceRows([row], row.Id);
     }
 
-    /// <summary>
-    /// 切换回普通搜索模式，清空关键字和参数。
-    /// </summary>
     [RelayCommand]
     private void SwitchToNormalMode()
     {
+        string? restore = _lockedId;
+        ResetMode();
+        _ = SearchAsync(restore);
+    }
+
+    private void ResetMode()
+    {
+        _lockedId = null;
         IsParamMode = false;
         CommandKeyword = "";
         CommandParam = "";
     }
 
-    /// <summary>
-    /// 更新参数模式下的参数值，同时同步 SearchText。
-    /// </summary>
-    /// <param name="param">新的参数值</param>
-    [RelayCommand]
-    private void UpdateParam(string param)
-    {
-        CommandParam = param;
-        SearchText = CommandKeyword + " " + param;
-    }
-
-    /// <summary>
-    /// 清空搜索状态：重置搜索文本、退出参数模式、清空结果列表。
-    /// </summary>
     [RelayCommand]
     public void ClearSearch()
     {
+        ResetMode();
         SearchText = "";
-        SwitchToNormalMode();
-        Results.Clear();
-        SelectedIndex = -1;
-        SelectedResult = null;
+        CancelSearch();
+        ReplaceRows([], null);
     }
 
-    /// <summary>
-    /// 消费"执行后粘贴"标记：读取并复位，返回是否需要向前台窗口发送 Ctrl+V。
-    /// </summary>
-    public bool ConsumePendingPaste()
+    public uint ConsumePendingPaste()
     {
-        if (!_pendingPaste) return false;
-        _pendingPaste = false;
-        return true;
+        uint sequence = _pasteSequence;
+        _pasteSequence = 0;
+        return sequence;
     }
 
-    /// <summary>
-    /// 复制颜色结果的指定格式值到剪贴板并提示。
-    /// </summary>
-    /// <param name="result">颜色搜索结果</param>
-    /// <param name="format">格式：Hex / Rgb / Hsl</param>
+    public void DeleteHistoryItem()
+    {
+        if (SelectedResult is not { Type: SearchResultType.Clipboard } row) return;
+        try { ClipboardHistoryService.Instance.Remove(row.Id); }
+        catch (Exception) { ToastService.Instance.ShowError(LocalizationService.Get("ConfigSaveFailed")); }
+        _ = SearchAsync();
+    }
+
+    public void Refresh()
+    {
+        UpdatePlaceholderText();
+        OnPropertyChanged(nameof(Hint));
+        if (!IsParamMode && SearchText.Length != 0) _ = SearchAsync(SelectedResult?.Id);
+    }
+
     public void CopyColor(SearchResult result, string format)
     {
         var colorInfo = result.ColorInfo;
@@ -551,46 +552,88 @@ public partial class MainViewModel : ObservableObject
     /// 请求退出应用：录音进行中时提示并拦截，否则通知视图层释放托盘并关闭应用。
     /// </summary>
     [RelayCommand]
-    private void ExitApplication()
+    private async Task ExitApplicationAsync()
     {
-        if (!ConfirmCanExit()) return;
-        ExitRequested?.Invoke(this, EventArgs.Empty);
+        if (_exitPending) return;
+        _exitPending = true;
+        try
+        {
+            if (StartingRecording) { ToastService.Instance.ShowInfo(LocalizationService.Get("RecordStarting")); return; }
+            if (_recordingService.State == RecordingState.Stopping)
+                ToastService.Instance.ShowInfo(LocalizationService.Get("RecordSaving"));
+            if (await RecordingExit.CanExitAsync(_recordingService, ConfirmSaveAndExit ?? (() => false)))
+                ExitRequested?.Invoke(this, EventArgs.Empty);
+        }
+        finally { _exitPending = false; }
     }
 
-    // ── 搜索执行 ─────────────────────────────────────────────────────
+    private bool _exitPending;
+    public bool StartingRecording { get; set; }
 
-    /// <summary>
-    /// 异步执行搜索。使用防抖机制（30ms 延迟）避免频繁搜索。
-    /// 每次搜索前取消上一次未完成的搜索请求。
-    /// </summary>
-    private async Task SearchAsync()
+    private void CancelSearch()
     {
+        _generation++;
         _searchCts?.Cancel();
-        _searchCts = new CancellationTokenSource();
+        _searchCts = null;
+        IsLoading = false;
+    }
 
+    private void ReplaceRows(List<SearchResult> rows, string? selectedId)
+    {
+        SelectedResult = null;
+        SelectedIndex = -1;
+        Results.Clear();
+        foreach (var row in rows)
+        {
+            row.Index = Results.Count + 1;
+            Results.Add(row);
+        }
+        int index = rows.FindIndex(r => r.Id == selectedId);
+        SelectedIndex = index < 0 && rows.Count > 0 ? 0 : index;
+        SelectNextCommand.NotifyCanExecuteChanged();
+        SelectPreviousCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(Hint));
+    }
+
+    private async Task SearchAsync(string? restoreId = null)
+    {
+        CancelSearch();
+        string query = SearchText;
+        ReplaceRows([], null); // invalidate previous actions before the debounce
+        if (query.Length == 0) return;
+        long version = _generation;
+        using var cts = new CancellationTokenSource();
+        _searchCts = cts;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        bool published = false;
+        void Publish(List<SearchResult> rows)
+        {
+            if (version != _generation || cts.IsCancellationRequested || IsParamMode) return;
+            var id = SelectedResult?.Id ?? restoreId;
+            ReplaceRows(rows, id);
+            if (!published && rows.Any(r => r.CanExecute))
+            {
+                Logger.Debug($"Search first result: {watch.ElapsedMilliseconds}ms");
+                published = true;
+            }
+        }
         try
         {
             IsLoading = true;
-            await Task.Delay(30, _searchCts.Token);
-
-            var results = await _searchEngine.SearchAsync(SearchText, _searchCts.Token);
-
-            Results.Clear();
-            foreach (var r in results)
-            {
-                Results.Add(r);
-            }
-
-            SelectedIndex = Results.Count > 0 ? 0 : -1;
+            OnPropertyChanged(nameof(Hint));
+            await Task.Delay(30, cts.Token);
+            Publish(await _searchEngine.SearchAsync(query, cts.Token, Publish));
         }
-        catch (OperationCanceledException) { }
-        catch (Exception ex)
-        {
-            Logger.Debug($"Search error: {ex.Message}");
-        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
+        catch (Exception ex) { Logger.Warn($"Search failed ({ex.GetType().Name})"); }
         finally
         {
-            IsLoading = false;
+            if (version == _generation)
+            {
+                _searchCts = null;
+                IsLoading = false;
+                OnPropertyChanged(nameof(Hint));
+            }
         }
     }
 }
