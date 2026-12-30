@@ -251,6 +251,8 @@ public partial class RecordingService : IRecordingService
             try
             {
                 await AudioTranscoder.ConvertMp3ToM4AAsync(_mp3OutputPath, _outputFilePath, _settings);
+                if (!File.Exists(_outputFilePath) || new FileInfo(_outputFilePath).Length == 0)
+                    throw new IOException("Empty conversion output");
                 RecordingFileUtils.TryDeleteFile(_mp3OutputPath);
                 Logger.Debug("RecordingService: M4A conversion done");
             }

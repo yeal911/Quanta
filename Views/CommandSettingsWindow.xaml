@@ -618,8 +618,10 @@
                                 </DataGridTextColumn>
                                 <DataGridTextColumn x:Name="ArgumentsColumn" Binding="{Binding Arguments}" Width="86"/>
                                 <DataGridTextColumn x:Name="AliasesColumn" Binding="{Binding Aliases}" Width="80"/>
-                                <DataGridCheckBoxColumn x:Name="PinColumn" Binding="{Binding Pinned}" Width="56"/>
-                                <DataGridCheckBoxColumn x:Name="AdminColumn" Binding="{Binding RunAsAdmin}" Width="55"/>
+                                <DataGridCheckBoxColumn x:Name="PinColumn" ElementStyle="{StaticResource GridToggleDisplay}"
+                                                        EditingElementStyle="{StaticResource GridToggle}" Binding="{Binding Pinned}" Width="56"/>
+                                <DataGridCheckBoxColumn x:Name="AdminColumn" ElementStyle="{StaticResource GridToggleDisplay}"
+                                                        EditingElementStyle="{StaticResource GridToggle}" Binding="{Binding RunAsAdmin}" Width="55"/>
                             </DataGrid.Columns>
                         </DataGrid>
 

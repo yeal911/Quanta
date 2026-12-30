@@ -109,7 +109,7 @@ Digite expressões matemáticas diretamente:
 
 ```
 2+2*3         → 8
-(100-32)/1.8  → 37.778
+(100-32)/1.8  → 37.7777777777778
 2^10          → 1024
 15%4          → 3
 -5+2          → -3
@@ -126,13 +126,13 @@ Precedência: `^` (potência) > `* / %` > `+ -`; potência é associativa à dir
 Formato: `valor unidade_origem to unidade_destino`
 
 ```
-100 km to miles    → 62.137 miles
-100 c to f         → 212 °F
-30 f to c          → -1.111 °C
-1 kg to lbs        → 2.205 lbs
-500 g to oz        → 17.637 oz
-1 gallon to l      → 3.785 l
-1 acre to m2       → 4046.856 m²
+100 km to miles    → 62.14 miles
+100 c to f         → 212 f
+30 f to c          → -1.11 c
+1 kg to lbs        → 2.2 lbs
+500 g to oz        → 17.64 oz
+1 gallon to l      → 3.79 l
+1 acre to m2       → 4046.86 m2
 ```
 
 Categorias suportadas: comprimento, peso, temperatura, área, volume
@@ -154,10 +154,10 @@ Suporte para mais de 40 moedas. Dados de câmbio em cache local (padrão 1 hora)
 Suporte para conversão HEX, RGB, HSL:
 
 ```
-#E67E22            → rgb(230,126,34)  hsl(28,79%,52%)
-rgb(230,126,34)    → #E67E22  hsl(28,79%,52%)
-hsl(28,79,52%)     → #E67E22  rgb(230,126,34)
-255,165,0          → #FFA500  hsl(38,100%,50%)
+#E67E22            → rgb(230,126,34)  hsl(28,80%,52%)
+rgb(230,126,34)    → #E67E22  hsl(28,80%,52%)
+hsl(28,79%,52%)     → #E57E24  rgb(229,126,36)
+255,165,0          → #FFA500  hsl(39,100%,50%)
 ```
 
 ### Ferramentas de Texto
@@ -190,10 +190,10 @@ Prefixo `>` para executar comandos PowerShell diretamente:
 
 ### Geração de QR Code
 
-Quando o número de caracteres excede o limite (padrão 20), gera automaticamente um QR code e copia para a área de transferência:
+Use `qr texto` para pré-visualizar o código. Enter copia a imagem.
 
 ```
-https://github.com/yeal911/Quanta   → Geração automática de QR code
+qr https://github.com/yeal911/Quanta
 ```
 
 ---
@@ -207,7 +207,7 @@ Digite `record` para mostrar o painel de gravação:
 - **Taxa de Bits**: 32 / 64 / 96 / 128 / 160 kbps
 - **Canais**: Mono / Estéreo
 - **Operações**: Iniciar → Pausar/Retomar → Parar, salvo no diretório especificado
-- **Clique direito nos parâmetros** para alternar
+- Escolha os parâmetros nas listas antes de iniciar a gravação.
 
 ---
 
@@ -218,7 +218,7 @@ Digite `clip` ou `clip palavra-chave` para pesquisar no histórico da área de t
 - Registra automaticamente o texto copiado (máximo 50 entradas)
 - Suporte a filtragem por palavra-chave, mostra os 20 mais recentes
 - Clique em um resultado para copiar para a área de transferência
-- Dados salvos permanentemente
+- Por padrão, apenas na sessão. Nas configurações você pode pausar, limpar ou criptografar o histórico. Enter copia, Shift+Enter tenta colar no campo original e Del remove uma entrada.
 
 ---
 
@@ -291,7 +291,7 @@ Nas configurações (comando `setting` ou clique direito na bandeja), aba "Geren
 | Configuração | Descrição |
 |--------------|-----------|
 | Atalho | Personalizar atalho global (padrão `Alt+R`) |
-| Tema | Light / Dark |
+| Tema | Light / Dark / System |
 | Idioma | 中文 / English / Español / 日本語 / 한국어 / Français / Deutsch / Português / Русский / Italiano / العربية |
 | Iniciar | Iniciar com o Windows |
 | Mostrar Máx | Limite de resultados |

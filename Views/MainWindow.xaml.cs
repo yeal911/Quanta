@@ -149,6 +149,10 @@ public partial class MainWindow : Window, IMainWindowService
         };
         _viewModel.ExitRequested += (s, args) =>
         {
+            // Honor an unsaved command draft before explicit shutdown bypasses Closing cancellation.
+            var settings = OwnedWindows.OfType<CommandSettingsWindow>().FirstOrDefault();
+            settings?.Close();
+            if (settings?.IsVisible == true) return;
             _trayService?.Dispose();
             System.Windows.Application.Current.Shutdown();
         };

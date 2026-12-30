@@ -72,8 +72,8 @@
                     <ComboBox ItemsSource="{Binding RecordData.Sources}" SelectedItem="{Binding RecordData.Source}" ToolTip="{Binding RecordData.SourceLabel}" Width="125"/>
                     <ComboBox ItemsSource="{Binding RecordData.Formats}" SelectedItem="{Binding RecordData.Format}" ToolTip="{Binding RecordData.FormatLabel}" Width="68"/>
                     <ComboBox ItemsSource="{Binding RecordData.Bitrates}" SelectedItem="{Binding RecordData.Bitrate}" ToolTip="{Binding RecordData.BitrateLabel}" Width="92" ItemStringFormat="{}{0} kbps"/>
-                    <ComboBox ItemsSource="{Binding RecordData.ChannelOptions}" SelectedItem="{Binding RecordData.Channels}" ToolTip="{Binding RecordData.ChannelsLabel}" Width="58" ItemStringFormat="{}{0} ch"/>
-                    <Button Content="{Binding RecordData.StartLabel}" Style="{StaticResource PrimaryAction}" Click="RecordStart_Click"/>
+                    <ComboBox ItemsSource="{Binding RecordData.ChannelOptions}" SelectedItem="{Binding RecordData.Channels}" ToolTip="{Binding RecordData.ChannelsLabel}" Width="62" ItemStringFormat="{}{0} ch"/>
+                    <Button Content="{Binding RecordData.StartLabel}" VerticalAlignment="Top" Height="32" Style="{StaticResource PrimaryAction}" Click="RecordStart_Click"/>
                 </WrapPanel>
             </StackPanel>
         </DataTemplate>

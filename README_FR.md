@@ -109,7 +109,7 @@ Entrez directement des expressions mathématiques :
 
 ```
 2+2*3         → 8
-(100-32)/1.8  → 37.778
+(100-32)/1.8  → 37.7777777777778
 2^10          → 1024
 15%4          → 3
 -5+2          → -3
@@ -126,13 +126,13 @@ Priorité : `^` (puissance) > `* / %` > `+ -` ; la puissance est associative à 
 Format : `valeur unité_source to unité_cible`
 
 ```
-100 km to miles    → 62.137 miles
-100 c to f         → 212 °F
-30 f to c          → -1.111 °C
-1 kg to lbs        → 2.205 lbs
-500 g to oz        → 17.637 oz
-1 gallon to l      → 3.785 l
-1 acre to m2       → 4046.856 m²
+100 km to miles    → 62.14 miles
+100 c to f         → 212 f
+30 f to c          → -1.11 c
+1 kg to lbs        → 2.2 lbs
+500 g to oz        → 17.64 oz
+1 gallon to l      → 3.79 l
+1 acre to m2       → 4046.86 m2
 ```
 
 Catégories supportées : longueur, poids, température, superficie, volume
@@ -154,10 +154,10 @@ Support de plus de 40 devises. Données de change en cache local (par défaut 1 
 Support de la conversion HEX, RGB, HSL :
 
 ```
-#E67E22            → rgb(230,126,34)  hsl(28,79%,52%)
-rgb(230,126,34)    → #E67E22  hsl(28,79%,52%)
-hsl(28,79,52%)     → #E67E22  rgb(230,126,34)
-255,165,0          → #FFA500  hsl(38,100%,50%)
+#E67E22            → rgb(230,126,34)  hsl(28,80%,52%)
+rgb(230,126,34)    → #E67E22  hsl(28,80%,52%)
+hsl(28,79%,52%)     → #E57E24  rgb(229,126,36)
+255,165,0          → #FFA500  hsl(39,100%,50%)
 ```
 
 ### Outils Texte
@@ -190,10 +190,10 @@ Préfixe `>` pour exécuter des commandes PowerShell directement :
 
 ### Génération de Code QR
 
-Lorsque le nombre de caractères dépasse le seuil (par défaut 20), génère automatiquement un code QR et le copie dans le presse-papiers :
+Utilisez `qr texte` pour afficher un aperçu. Entrée copie l’image.
 
 ```
-https://github.com/yeal911/Quanta   → Génération automatique de code QR
+qr https://github.com/yeal911/Quanta
 ```
 
 ---
@@ -207,7 +207,7 @@ Entrez `record` pour afficher le panneau d'enregistrement :
 - **Débit** : 32 / 64 / 96 / 128 / 160 kbps
 - **Canaux** : Mono / Stéréo
 - **Opérations** : Démarrer → Pause/Reprendre → Arrêter, enregistré dans le répertoire spécifié
-- **Clic droit sur les paramètres** pour basculer
+- Choisissez les paramètres dans les listes avant de commencer.
 
 ---
 
@@ -218,7 +218,7 @@ Entrez `clip` ou `clip mot-clé` pour rechercher dans l'historique du presse-pap
 - Enregistre automatiquement le texte copié (maximum 50 entrées)
 - Support du filtrage par mot-clé, affiche les 20 plus récents
 - Cliquez sur un résultat pour copier dans le presse-papiers
-- Données sauvegardées de manière permanente
+- Session uniquement par défaut. Les réglages permettent de suspendre, effacer ou chiffrer l’historique. Entrée copie, Maj+Entrée tente de coller dans le champ initial et Suppr retire une entrée.
 
 ---
 
@@ -291,7 +291,7 @@ Dans les paramètres (`setting` ou clic droit sur la barre d'état), onglet "Ges
 | Paramètre | Description |
 |-----------|-------------|
 | Raccourci | Personnaliser le raccourci global (défaut `Alt+R`) |
-| Thème | Light / Dark |
+| Thème | Light / Dark / System |
 | Langue | 中文 / English / Español / 日本語 / 한국어 / Français / Deutsch / Português / Русский / Italiano / العربية |
 | Démarrage | Lancer au démarrage de Windows |
 | Affichage Max | Limite du nombre de résultats |

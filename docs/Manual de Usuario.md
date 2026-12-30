@@ -49,7 +49,9 @@
 | `Esc` | Salir del modo parámetro / ocultar la ventana |
 | `↑` / `↓` | Mover la selección arriba / abajo |
 | `Ctrl+1~9` | Ejecutar directamente el enésimo resultado |
-| `Backspace` | Volver a la búsqueda normal desde el modo parámetro |
+| `Backspace` | Volver a la búsqueda si el parámetro está vacío |
+| `Ctrl+,` | Abrir ajustes |
+| `Ctrl+E` | Ampliar o contraer el texto largo |
 
 ### Búsqueda Difusa
 
@@ -59,20 +61,20 @@ No necesitas escribir exactamente — Quanta admite coincidencia de prefijo difu
 - Escribe `ps` → coincide con `powershell`
 - Escribe `tk` → coincide con `taskmgr` (Administrador de tareas)
 
-La búsqueda abarca palabras clave, nombres y descripciones. Los resultados se puntúan y agrupan por categoría.
+Puedes buscar por palabra clave, alias, nombre y descripción. Tienen prioridad las coincidencias exactas. También se tienen en cuenta los elementos fijados y el historial de uso.
 
 ### Modo Parámetro
 
 Para comandos que admiten un marcador `{param}` (p. ej. Búsqueda en Google, Ping):
 
 1. Localiza el comando deseado (p. ej. `g`)
-2. Pulsa `Tab` para entrar en modo parámetro — el cuadro muestra `g >`
+2. Selecciona el comando y pulsa `Tab` para fijarlo. Con `Esc` vuelves a la consulta anterior.
 3. Escribe el parámetro (p. ej. `rust programming`)
 4. Pulsa `Enter` — el parámetro se sustituye y la acción se ejecuta
 
 ### Ctrl+Número para Ejecución Rápida
 
-Cada resultado muestra un índice del 1 al 9. Pulsa `Ctrl+1` para ejecutar el primero directamente, sin mover el cursor.
+Los atajos siguen el orden de las primeras nueve filas y se desactivan en modo parámetro.
 
 ---
 
@@ -106,7 +108,7 @@ Todos los comandos integrados admiten búsqueda difusa.
 | `services` | Servicios |
 | `regedit` | Editor del registro |
 | `control` | Panel de control |
-| `emptybin` | Vaciar papelera de reciclaje (inmediato, sin confirmación) |
+| `emptybin` | Vaciar la papelera tras escribir la palabra completa y confirmar |
 
 ### Diagnóstico de Red
 
@@ -122,10 +124,10 @@ Todos los comandos integrados admiten búsqueda difusa.
 
 | Palabra clave | Descripción |
 |---------------|-------------|
-| `lock` | Bloquear pantalla inmediatamente |
-| `shutdown` | Apagar en 10 segundos (cancela con `shutdown /a` en la ventana abierta) |
-| `restart` | Reiniciar en 10 segundos |
-| `sleep` | Entrar en suspensión |
+| `lock` | Bloquear pantalla tras escribir la palabra completa y confirmar |
+| `shutdown` | Apagar tras escribir la palabra completa y confirmar (puedes cancelar en Quanta durante 10 segundos) |
+| `restart` | Reiniciar tras escribir la palabra completa y confirmar (puedes cancelar en Quanta durante 10 segundos) |
+| `sleep` | Suspender tras escribir la palabra completa y confirmar |
 
 ### Funciones Especiales
 
@@ -158,7 +160,7 @@ Escribe cualquier expresión matemática:
 | Entrada | Resultado |
 |---------|-----------|
 | `2+2*3` | `8` |
-| `(100-32)/1.8` | `37.778` |
+| `(100-32)/1.8` | `37.7777777777778` |
 | `2^10` | `1024` |
 | `15%4` | `3` |
 | `3.14*5*5` | `78.5` |
@@ -189,7 +191,7 @@ Formato: `valor unidad_origen to unidad_destino`
 
 | Entrada | Resultado |
 |---------|-----------|
-| `100 km to miles` | `62.137 miles` |
+| `100 km to miles` | `62.14 miles` |
 | `5 ft to cm` | `152.4 cm` |
 | `1 inch to mm` | `25.4 mm` |
 
@@ -197,22 +199,22 @@ Formato: `valor unidad_origen to unidad_destino`
 
 | Entrada | Resultado |
 |---------|-----------|
-| `1 kg to lbs` | `2.205 lbs` |
-| `500 g to oz` | `17.637 oz` |
+| `1 kg to lbs` | `2.2 lbs` |
+| `500 g to oz` | `17.64 oz` |
 
 **Temperatura**
 
 | Entrada | Resultado |
 |---------|-----------|
-| `100 c to f` | `212 °F` |
-| `30 f to c` | `-1.111 °C` |
+| `100 c to f` | `212 f` |
+| `30 f to c` | `-1.11 c` |
 
 **Área / Volumen**
 
 | Entrada | Resultado |
 |---------|-----------|
-| `1 acre to m2` | `4046.856 m²` |
-| `1 gallon to l` | `3.785 l` |
+| `1 acre to m2` | `4046.86 m2` |
+| `1 gallon to l` | `3.79 l` |
 
 ### Conversión de Divisas
 
@@ -234,10 +236,10 @@ Admite HEX, RGB y HSL — convierte automáticamente entre los tres formatos con
 
 | Entrada | Salida |
 |---------|--------|
-| `#E67E22` | `rgb(230,126,34)  hsl(28,79%,52%)` |
-| `rgb(230,126,34)` | `#E67E22  hsl(28,79%,52%)` |
-| `hsl(28,79%,52%)` | `#E67E22  rgb(230,126,34)` |
-| `255,165,0` | `#FFA500  hsl(38,100%,50%)` |
+| `#E67E22` | `rgb(230,126,34)  hsl(28,80%,52%)` |
+| `rgb(230,126,34)` | `#E67E22  hsl(28,80%,52%)` |
+| `hsl(28,79%,52%)` | `#E57E24  rgb(229,126,36)` |
+| `255,165,0` | `#FFA500  hsl(39,100%,50%)` |
 
 Pulsa `Enter` para copiar el valor HEX al portapapeles.
 
@@ -276,17 +278,17 @@ Prefija con `>` para ejecutar cualquier comando de PowerShell directamente:
 
 ### Generación de Código QR
 
-Escribe texto más largo que el umbral (por defecto: 20 caracteres, ajustable en la configuración) para generar automáticamente un código QR y copiarlo al portapapeles. Una notificación toast confirma la copia.
+Usa `qr texto` para ver el código. El texto largo sin otra coincidencia también muestra una vista previa. Enter copia la imagen.
 
 ```
-https://github.com/yeal911/Quanta   →  Código QR generado y copiado automáticamente
+qr https://github.com/yeal911/Quanta
 ```
 
 ---
 
 ## Grabación
 
-Escribe `record` para abrir el panel de grabación (se muestra como una barra flotante en la parte superior de la pantalla).
+Escribe `record` para elegir las opciones. La ventana flotante aparece al iniciar la grabación.
 
 ### Parámetros de Grabación
 
@@ -304,17 +306,17 @@ Escribe `record` para abrir el panel de grabación (se muestra como una barra fl
 1. Haz clic en **Iniciar** para comenzar — el panel muestra el tiempo transcurrido
 2. Haz clic en **Pausar** para pausar; haz clic en **Reanudar** para continuar
 3. Haz clic en **Detener** para finalizar — el archivo se guarda automáticamente en el directorio configurado
-4. **Haz clic derecho en cualquier parámetro** (Fuente, Formato, Tasa de bits, Canales) para cambiar ese parámetro en cualquier momento, incluso durante la grabación
+4. Elige los parámetros antes de iniciar. Al salir puedes seguir grabando o guardar primero.
 
 ### Archivos de Salida
 
-El directorio de guardado se configura en Ajustes → Grabación → Ruta de salida. Los nombres de archivo siguen el patrón `Grabacion_AAAAMMDD_HHmmss.m4a` (o `.mp3`).
+El directorio de guardado se configura en Ajustes → Grabación → Ruta de salida. Los nombres de archivo siguen el patrón `record_AAAAMMDD_HHmmss.m4a` (o `.mp3`).
 
 ---
 
 ## Historial del Portapapeles
 
-Quanta monitorea y registra silenciosamente todo el texto que copies al portapapeles.
+Puedes pausar el historial en Ajustes.
 
 ### Cómo Usar
 
@@ -325,7 +327,7 @@ Quanta monitorea y registra silenciosamente todo el texto que copies al portapap
 ### Notas
 
 - Almacena hasta 50 entradas; las más antiguas se eliminan al alcanzar el límite
-- El historial persiste entre reinicios (guardado localmente)
+- Solo durante la sesión por defecto. En Ajustes puedes pausar, borrar, cambiar los días de retención y activar el cifrado de Windows. Enter copia, Shift+Enter intenta pegar en el control original y Del elimina una entrada.
 - Solo se registra texto plano — las imágenes y los archivos no se capturan
 
 ---
@@ -373,11 +375,11 @@ Abre desde: cuadro de búsqueda → `setting`, o clic derecho en el icono de ban
 | Ajuste | Descripción |
 |--------|-------------|
 | Atajo | Atajo global (por defecto `Alt+R`) — haz doble clic en el campo y pulsa la combinación deseada |
-| Tema | Claro / Oscuro |
-| Idioma | Chino / Inglés / Español — efecto inmediato |
+| Tema | Claro / Oscuro / Sistema |
+| Idioma | 11 idiomas con efecto inmediato |
 | Inicio con Windows | Ejecutar Quanta automáticamente al iniciar el sistema |
 | Máx. resultados | Número máximo de resultados de búsqueda a mostrar |
-| Umbral código QR | Número de caracteres que activa la generación de código QR (por defecto: 20) |
+| Umbral código QR | Vista previa para texto sin coincidencias que supere el umbral (20 de forma predeterminada) |
 
 ### Tipo de Cambio
 
@@ -407,7 +409,7 @@ R: Otra aplicación puede estar usando Alt+R. Abre Ajustes y cambia el atajo por
 R: Ve a Ajustes → panel Tipo de cambio, introduce tu API Key gratuita de exchangerate-api.com y guarda.
 
 **P: ¿Dónde se guardan mis grabaciones?**
-R: Por defecto, en la carpeta Documentos. Puedes cambiarlo en Ajustes → Grabación → Ruta de salida.
+R: En el escritorio si no indicas otra carpeta. Puedes cambiarlo en Ajustes → Grabación → Ruta de salida.
 
 **P: ¿Cómo cancelo un apagado programado?**
 R: Tras ejecutar el comando `shutdown`, se abre una ventana de PowerShell con una cuenta regresiva de 10 segundos. Ejecuta `shutdown /a` en esa ventana antes de que finalice la cuenta para cancelarlo.

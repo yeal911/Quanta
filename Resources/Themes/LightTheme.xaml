@@ -79,22 +79,4 @@
         <Setter Property="SelectionBrush" Value="#4D0078D4"/>
     </Style>
 
-    <!-- ComboBox（折叠状态）-->
-    <Style TargetType="ComboBox">
-        <Setter Property="Foreground"  Value="{StaticResource PrimaryText}"/>
-        <Setter Property="Background"  Value="{StaticResource WindowBackground}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource InputBorder}"/>
-    </Style>
-
-    <!-- ComboBoxItem（下拉条目）-->
-    <Style TargetType="ComboBoxItem">
-        <Setter Property="Foreground"  Value="{StaticResource PrimaryText}"/>
-        <Setter Property="Background"  Value="{StaticResource WindowBackground}"/>
-    </Style>
-
-    <!-- CheckBox -->
-    <Style TargetType="CheckBox">
-        <Setter Property="Foreground" Value="{StaticResource SecondaryText}"/>
-    </Style>
-
 </ResourceDictionary>

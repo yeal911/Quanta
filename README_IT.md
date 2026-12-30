@@ -109,7 +109,7 @@ Inserisci espressioni matematiche direttamente:
 
 ```
 2+2*3         → 8
-(100-32)/1.8  → 37.778
+(100-32)/1.8  → 37.7777777777778
 2^10          → 1024
 15%4          → 3
 -5+2          → -3
@@ -126,13 +126,13 @@ Precedenza: `^` (potenza) > `* / %` > `+ -`; la potenza è associativa a destra 
 Formato: `valore unità_sorgente to unità_destinazione`
 
 ```
-100 km to miles    → 62.137 miles
-100 c to f         → 212 °F
-30 f to c          → -1.111 °C
-1 kg to lbs        → 2.205 lbs
-500 g to oz        → 17.637 oz
-1 gallon to l      → 3.785 l
-1 acre to m2       → 4046.856 m²
+100 km to miles    → 62.14 miles
+100 c to f         → 212 f
+30 f to c          → -1.11 c
+1 kg to lbs        → 2.2 lbs
+500 g to oz        → 17.64 oz
+1 gallon to l      → 3.79 l
+1 acre to m2       → 4046.86 m2
 ```
 
 Categorie supportate: lunghezza, peso, temperatura, area, volume
@@ -154,10 +154,10 @@ Supporto per più di 40 valute. Dati sui tassi di cambio in cache locale (predef
 Supporto conversione HEX, RGB, HSL:
 
 ```
-#E67E22            → rgb(230,126,34)  hsl(28,79%,52%)
-rgb(230,126,34)    → #E67E22  hsl(28,79%,52%)
-hsl(28,79,52%)     → #E67E22  rgb(230,126,34)
-255,165,0          → #FFA500  hsl(38,100%,50%)
+#E67E22            → rgb(230,126,34)  hsl(28,80%,52%)
+rgb(230,126,34)    → #E67E22  hsl(28,80%,52%)
+hsl(28,79%,52%)     → #E57E24  rgb(229,126,36)
+255,165,0          → #FFA500  hsl(39,100%,50%)
 ```
 
 ### Strumenti Testo
@@ -190,10 +190,10 @@ Prefisso `>` per eseguire comandi PowerShell direttamente:
 
 ### Generazione QR Code
 
-Quando il numero di caratteri supera la soglia (predefinito 20), genera automaticamente un QR code e lo copia negli appunti:
+Usa `qr testo` per visualizzare il codice. Invio copia l’immagine.
 
 ```
-https://github.com/yeal911/Quanta   → Generazione automatica QR code
+qr https://github.com/yeal911/Quanta
 ```
 
 ---
@@ -207,7 +207,7 @@ Digita `record` per mostrare il pannello di registrazione:
 - **Bitrate**: 32 / 64 / 96 / 128 / 160 kbps
 - **Canali**: Mono / Stereo
 - **Operazioni**: Avvia → Pausa/Riprendi → Stop, salvato nella directory specificata
-- **Clic destro sui parametri** per cambiare
+- Seleziona i parametri dai menu prima di avviare la registrazione.
 
 ---
 
@@ -218,7 +218,7 @@ Digita `clip` o `clip parola_chiave` per cercare nella cronologia appunti:
 - Registra automaticamente il testo copiato (massimo 50 voci)
 - Supporto filtro per parola chiave, mostra i più recenti 20
 - Fai clic su un risultato per copiare negli appunti
-- Dati salvati permanentemente
+- Per impostazione predefinita solo per la sessione. Nelle impostazioni puoi sospendere, cancellare o cifrare la cronologia. Invio copia, Maiusc+Invio prova a incollare nel campo originale e Canc elimina una voce.
 
 ---
 
@@ -289,7 +289,7 @@ Nelle impostazioni (comando `setting` o clic destro sulla barra), scheda "Gestio
 | Impostazione | Descrizione |
 |--------------|-------------|
 | Scorciatoia | Personalizza scorciatoia globale (predefinito `Alt+R`) |
-| Tema | Light / Dark |
+| Tema | Light / Dark / System |
 | Lingua | 中文 / English / Español / 日本語 / 한국어 / Français / Deutsch / Português / Русский / Italiano / العربية |
 | Avvio | Avvia con Windows |
 | Mostra Max | Limite numero risultati |

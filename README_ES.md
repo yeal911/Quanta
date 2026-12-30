@@ -109,7 +109,7 @@ Escribe cualquier expresión matemática:
 
 ```
 2+2*3         → 8
-(100-32)/1.8  → 37.778
+(100-32)/1.8  → 37.7777777777778
 2^10          → 1024
 15%4          → 3
 -5+2          → -3
@@ -126,13 +126,13 @@ Precedencia: `^` (potencia) > `* / %` > `+ -`; la potencia es asociativa por la 
 Formato: `valor unidad_origen to unidad_destino`
 
 ```
-100 km to miles    → 62.137 miles
-100 c to f         → 212 °F
-30 f to c          → -1.111 °C
-1 kg to lbs        → 2.205 lbs
-500 g to oz        → 17.637 oz
-1 gallon to l      → 3.785 l
-1 acre to m2       → 4046.856 m²
+100 km to miles    → 62.14 miles
+100 c to f         → 212 f
+30 f to c          → -1.11 c
+1 kg to lbs        → 2.2 lbs
+500 g to oz        → 17.64 oz
+1 gallon to l      → 3.79 l
+1 acre to m2       → 4046.86 m2
 ```
 
 Categorías admitidas: longitud, peso, temperatura, área, volumen
@@ -154,10 +154,10 @@ Admite 40+ divisas. Tasas en caché local (duración configurable, 1 hora por de
 Admite HEX, RGB, HSL — convierte automáticamente entre formatos con vista previa:
 
 ```
-#E67E22            → rgb(230,126,34)  hsl(28,79%,52%)
-rgb(230,126,34)    → #E67E22  hsl(28,79%,52%)
-hsl(28,79%,52%)    → #E67E22  rgb(230,126,34)
-255,165,0          → #FFA500  hsl(38,100%,50%)
+#E67E22            → rgb(230,126,34)  hsl(28,80%,52%)
+rgb(230,126,34)    → #E67E22  hsl(28,80%,52%)
+hsl(28,79%,52%)    → #E57E24  rgb(229,126,36)
+255,165,0          → #FFA500  hsl(39,100%,50%)
 ```
 
 ### Herramientas de Texto
@@ -190,10 +190,10 @@ Prefijo `>` para ejecutar un comando de PowerShell directamente:
 
 ### Generación de Código QR
 
-Escribe texto más largo que el umbral (20 caracteres por defecto) para generar automáticamente un código QR copiado al portapapeles:
+Usa `qr texto` para ver el código. El texto largo sin otra coincidencia también muestra una vista previa. Enter copia la imagen.
 
 ```
-https://github.com/yeal911/Quanta   → Código QR generado automáticamente
+qr https://github.com/yeal911/Quanta
 ```
 
 ---
@@ -207,7 +207,7 @@ Escribe `record` para abrir el panel de grabación:
 - **Tasa de bits**: 32 / 64 / 96 / 128 / 160 kbps
 - **Canales**: Mono / Estéreo
 - **Controles**: Iniciar → Pausar / Reanudar → Detener; guardado en el directorio configurado
-- **Clic derecho en los parámetros** para cambiar cualquier parámetro en cualquier momento
+- Elige los parámetros antes de iniciar. Al salir puedes seguir grabando o guardar primero.
 
 ---
 
@@ -218,7 +218,7 @@ Escribe `clip` o `clip palabra_clave` para buscar el historial:
 - Registra automáticamente el texto copiado, hasta 50 entradas
 - Filtrado por palabra clave, muestra las 20 más recientes
 - Haz clic en cualquier resultado para copiarlo al portapapeles
-- El historial persiste entre reinicios
+- Solo durante la sesión por defecto. En Ajustes puedes pausar, borrar, cambiar los días de retención y activar el cifrado de Windows. Enter copia, Shift+Enter intenta pegar en el control original y Del elimina una entrada.
 
 ---
 

@@ -210,12 +210,11 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>
     /// 命令参数变更时触发，通知 DisplayText 更新。
-    /// record 参数模式下同步 SearchText 以触发实时搜索（文件名预览等）。
+    /// 录音参数只更新已锁定的文件名前缀。
     /// </summary>
     partial void OnCommandParamChanged(string value)
     {
         OnPropertyChanged(nameof(DisplayText));
-        // record 参数模式：同步 SearchText 触发 SearchAsync，使搜索结果显示录音命令
         OnPropertyChanged(nameof(InputText));
         if (IsParamMode && SelectedResult?.RecordData is { } data) data.FilePrefix = value;
     }
