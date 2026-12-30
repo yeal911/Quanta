@@ -31,6 +31,14 @@ public static class ThemeService
     /// </summary>
     public static string CurrentTheme { get; private set; } = ThemeLight;
 
+    public static bool IsDark(string? preference)
+    {
+        if (preference != "System") return string.Equals(preference, ThemeDark, System.StringComparison.OrdinalIgnoreCase);
+        return Microsoft.Win32.Registry.GetValue(
+            @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+            "AppsUseLightTheme", 1) is 0;
+    }
+
     /// <summary>
     /// 应用指定的主题到应用程序。
     /// 该方法会先移除当前已加载的主题资源字典，然后加载并添加新主题的资源字典。

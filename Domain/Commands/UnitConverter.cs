@@ -74,10 +74,11 @@ internal static class UnitConverter
         ["tonne"] = 1000,
         ["ton"] = 1000,
         ["吨"] = 1000,
-        ["lb"] = 0.453592,
-        ["pound"] = 0.453592,
-        ["pounds"] = 0.453592,
-        ["磅"] = 0.453592,
+        ["lb"] = 0.45359237,
+        ["lbs"] = 0.45359237,
+        ["pound"] = 0.45359237,
+        ["pounds"] = 0.45359237,
+        ["磅"] = 0.45359237,
         ["oz"] = 0.0283495,
         ["ounce"] = 0.0283495,
         ["ounces"] = 0.0283495,
@@ -88,7 +89,19 @@ internal static class UnitConverter
         ["两"] = 0.05,
     };
 
-    // ── 速度（基准单位：米/秒）───────────────────────────────
+    private static readonly Dictionary<string, double> _volume = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["l"] = 1, ["liter"] = 1, ["liters"] = 1, ["升"] = 1, ["ml"] = .001,
+        ["gal"] = 3.785411784, ["gallon"] = 3.785411784, ["gallons"] = 3.785411784,
+        ["us gallon"] = 3.785411784, ["加仑"] = 3.785411784
+    };
+
+    private static readonly Dictionary<string, double> _area = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["m2"] = 1, ["m²"] = 1, ["平方米"] = 1, ["ha"] = 10000,
+        ["acre"] = 4046.8564224, ["acres"] = 4046.8564224, ["英亩"] = 4046.8564224
+    };
+
     private static readonly Dictionary<string, double> _speed = new(StringComparer.OrdinalIgnoreCase)
     {
         ["m/s"] = 1,
@@ -126,7 +139,7 @@ internal static class UnitConverter
         }
 
         // 标准单位换算（长度、重量、速度）
-        foreach (var table in new[] { _length, _weight, _speed })
+        foreach (var table in new[] { _length, _weight, _speed, _area, _volume })
         {
             if (table.TryGetValue(from, out double fromFactor) && table.TryGetValue(to, out double toFactor))
             {

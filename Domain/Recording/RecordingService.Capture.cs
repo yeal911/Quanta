@@ -160,7 +160,7 @@ public partial class RecordingService
             //   导致后续所有 Write() 抛 "Output stream closed"。
             //   解决：中间 Flush 只调 _mp3FileStream.Flush()（OS 缓冲→磁盘），不调 mp3Writer.Flush()。
             //   停止时才调 mp3Writer.Flush() 一次，正确终结 LAME 并写入 VBR tag。
-            _mp3FileStream = new FileStream(_mp3OutputPath, FileMode.Create, FileAccess.Write, FileShare.Read);
+            _mp3FileStream = new FileStream(_mp3OutputPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
             _mp3Writer = new LameMP3FileWriter(_mp3FileStream, _writeFormat, preset);
             Logger.Debug($"RecordingService: MP3 writer created: {_mp3OutputPath}, format={_writeFormat}, preset={preset}");
         }
@@ -197,7 +197,7 @@ public partial class RecordingService
         SetState(RecordingState.Recording);
 
         // 进度定时器（每秒）
-        _progressTimer = new System.Threading.Timer(ReportProgress, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        _progressTimer = new System.Threading.Timer(ReportProgress, null, TimeSpan.FromMilliseconds(150), TimeSpan.FromMilliseconds(150));
 
         // 刷新定时器（每30秒强制写入磁盘，崩溃安全）
         _flushTimer = new System.Threading.Timer(FlushMp3, null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));

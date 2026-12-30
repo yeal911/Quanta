@@ -29,6 +29,7 @@ public class ExchangeRateResult
 
     /// <summary>转换结果（如 "¥736.50 CNY"）</summary>
     public string Result { get; set; } = string.Empty;
+    public double Amount { get; set; }
 
     /// <summary>1单位源货币对应的目标货币金额（如 "1 CNY = 0.1371 USD"）</summary>
     public string UnitRate { get; set; } = string.Empty;
@@ -181,7 +182,7 @@ public class ExchangeRateService : IExchangeRateService
     /// <summary>
     /// 异步获取汇率并转换为目标货币
     /// </summary>
-    public async Task<ExchangeRateResult> ConvertAsync(double amount, string fromCurrency, string toCurrency)
+    public async Task<ExchangeRateResult> ConvertAsync(double amount, string fromCurrency, string toCurrency, CancellationToken cancellationToken = default)
     {
         Logger.Debug($"[ExchangeRate] ConvertAsync called: {amount} {fromCurrency} -> {toCurrency}");
 
@@ -242,7 +243,7 @@ public class ExchangeRateService : IExchangeRateService
         {
             // 文件缓存也没有或过期，调用API
             Logger.Warn("[ExchangeRate] All cache failed, calling API...");
-            var (apiRates, apiTime, apiTimeUtc) = await FetchFromApiAsync(fromCurrency, apiKey, cacheMinutes);
+            var (apiRates, apiTime, apiTimeUtc) = await FetchFromApiAsync(fromCurrency, apiKey, cacheMinutes, cancellationToken);
 
             if (apiRates != null)
             {
@@ -277,6 +278,8 @@ public class ExchangeRateService : IExchangeRateService
         double reverseRate = rate > 0 ? 1.0 / rate : 0;
 
         double result = amount * rate;
+        if (rate <= 0 || !double.IsFinite(result))
+            return new ExchangeRateResult { Result = LocalizationService.Get("ExchangeRateInvalidAmount") };
         Logger.Debug($"[ExchangeRate] Conversion: {amount} {fromCurrency} * {rate} = {result} {toCurrency}");
 
         string formattedResult = FormatCurrency(result, toCurrency);
@@ -288,6 +291,7 @@ public class ExchangeRateService : IExchangeRateService
         return new ExchangeRateResult
         {
             Success = true,
+            Amount = result,
             Result = formattedResult,
             UnitRate = unitRate,
             FetchTime = fetchTimeStr,
@@ -329,7 +333,7 @@ public class ExchangeRateService : IExchangeRateService
     /// <summary>
     /// 直接从API获取汇率（不检查缓存）
     /// </summary>
-    private async Task<(Dictionary<string, double>? Rates, DateTime ApiUpdateTime, string? ApiUpdateTimeUtc)> FetchFromApiAsync(string baseCurrency, string apiKey, int cacheMinutes)
+    private async Task<(Dictionary<string, double>? Rates, DateTime ApiUpdateTime, string? ApiUpdateTimeUtc)> FetchFromApiAsync(string baseCurrency, string apiKey, int cacheMinutes, CancellationToken cancellationToken)
     {
         var cacheKey = baseCurrency.ToUpper();
         var now = DateTime.Now;
@@ -342,7 +346,7 @@ public class ExchangeRateService : IExchangeRateService
             // 日志中不得出现 API Key，仅记录脱敏后的 URL
             Logger.Debug($"[ExchangeRate] Request URL: https://v6.exchangerate-api.com/v6/***/latest/{cacheKey}");
 
-            var response = await _httpClient.GetStringAsync(url);
+            var response = await _httpClient.GetStringAsync(url, cancellationToken);
             Logger.Debug($"[ExchangeRate] Response received, length: {response?.Length ?? 0}");
 
             if (string.IsNullOrEmpty(response))
@@ -408,6 +412,7 @@ public class ExchangeRateService : IExchangeRateService
             Logger.Error($"[ExchangeRate] HTTP请求失败: {hex.Message}", hex);
             return (null, now, null);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (TaskCanceledException tex)
         {
             Logger.Error($"[ExchangeRate] 请求超时: {tex.Message}", tex);

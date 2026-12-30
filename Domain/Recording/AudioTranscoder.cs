@@ -53,7 +53,7 @@ internal static class AudioTranscoder
             }
         });
 
-        if (!File.Exists(m4aPath))
+        if (!File.Exists(m4aPath) || new FileInfo(m4aPath).Length == 0)
             throw new InvalidOperationException("M4A encoding produced no output file");
 
         Logger.Debug($"AudioTranscoder: M4A size={new FileInfo(m4aPath).Length}");

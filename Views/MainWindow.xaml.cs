@@ -60,18 +60,9 @@ public partial class MainWindow : Window, IMainWindowService
     /// <summary>当前录音悬浮窗口</summary>
     private RecordingOverlayWindow? _recordingOverlay;
 
-    /// <summary>是否正处于 record 专用参数模式（SearchBox 绑定切换到 CommandParam）</summary>
-    private bool _isRecordParamMode = false;
+    /// <summary>唤起前的窗口和焦点控件</summary>
+    private PasteTarget _previousTarget;
 
-    // ── Win32：模拟键盘输入 ────────────────────────────────────
-    [DllImport("user32.dll")] private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr extra);
-    private const byte VK_CONTROL = 0x11;
-    private const byte VK_V = 0x56;
-    private const uint KEYEVENTF_KEYUP = 0x0002;
-
-    /// <summary>
-    /// 构造函数，通过 DI 注入所有依赖服务。
-    /// </summary>
     public MainWindow(
         MainViewModel viewModel,
         HotkeyManager hotkeyManager,
@@ -86,6 +77,16 @@ public partial class MainWindow : Window, IMainWindowService
         _recordingService = recordingService;
 
         DataContext = _viewModel;
+        SearchBox.TextChanged += (_, _) =>
+        {
+            bool longText = SearchBox.Text.Length > 46 || SearchBox.Text.Contains('\n');
+            ExpandButton.Visibility = longText ? Visibility.Visible : Visibility.Collapsed;
+            if (!longText) SetExpanded(false);
+        };
+        _viewModel.OpenSettings = () => OpenCommandSettings();
+        _viewModel.ConfirmAction = cmd => ActionDialog.Confirm(this, cmd);
+        _viewModel.StartRecording = StartRecordingFromResult;
+        _viewModel.ConfirmSaveAndExit = () => ActionDialog.SaveAndExit(this);
         Loaded += MainWindow_Loaded;
 
         MouseLeftButtonDown += MainWindow_MouseLeftButtonDown;
@@ -96,6 +97,12 @@ public partial class MainWindow : Window, IMainWindowService
         // 订阅语言切换事件：无论从托盘、设置窗口还是搜索关键字切换语言，
         // 主窗口都即时刷新本地化文本与布局方向（ar-SA 为 RTL）
         LocalizationService.LanguageChanged += OnLanguageChanged;
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += SystemPreferenceChanged;
+        Closed += (_, _) =>
+        {
+            LocalizationService.LanguageChanged -= OnLanguageChanged;
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SystemPreferenceChanged;
+        };
     }
 
     /// <summary>
@@ -142,15 +149,12 @@ public partial class MainWindow : Window, IMainWindowService
         };
         _viewModel.ExitRequested += (s, args) =>
         {
+            // Honor an unsaved command draft before explicit shutdown bypasses Closing cancellation.
+            var settings = OwnedWindows.OfType<CommandSettingsWindow>().FirstOrDefault();
+            settings?.Close();
+            if (settings?.IsVisible == true) return;
             _trayService?.Dispose();
             System.Windows.Application.Current.Shutdown();
-        };
-
-        // 当 IsParamMode 变为 false 时，还原 SearchBox 绑定（record 参数模式退出时使用）
-        _viewModel.PropertyChanged += (s, e) =>
-        {
-            if (e.PropertyName == nameof(_viewModel.IsParamMode) && !_viewModel.IsParamMode)
-                RestoreSearchBinding();
         };
 
         _windowHandle = new WindowInteropHelper(this).Handle;
@@ -172,22 +176,13 @@ public partial class MainWindow : Window, IMainWindowService
         // Initialize system tray
         _trayService = new TrayService(this);
         _trayService.SettingsRequested += (s, args) => Dispatcher.Invoke(() => OpenCommandSettings());
-        _trayService.ExitRequested += (s, args) => Dispatcher.Invoke(() => _trayService?.Dispose());
-        _trayService.CanExit = () =>
-        {
-            if (_viewModel.IsRecordingActive)
-            {
-                Dispatcher.Invoke(() =>
-                    ToastService.Instance.ShowWarning(LocalizationService.Get("RecordAlreadyRecording")));
-                return false;
-            }
-            return true;
-        };
+        _trayService.ExitRequested += (s, args) => Dispatcher.Invoke(() => _viewModel.ExitApplicationCommand.Execute(null));
         _trayService.Initialize();
 
-        BuildSearchIconMenu();
+        RefreshLocalization();
 
         // 启动剪贴板监听（窗口 Handle 在 Loaded 后可用）
+        ConfigureClipboard();
         _clipboardMonitor.Start(_windowHandle);
         _clipboardMonitor.ClipboardChanged += text => ClipboardHistoryService.Instance.Add(text);
 
@@ -196,5 +191,12 @@ public partial class MainWindow : Window, IMainWindowService
         _isVisible = false;
 
         Logger.Debug("MainWindow loaded");
+    }
+
+    internal void ConfigureClipboard()
+    {
+        try { ClipboardHistoryService.Instance.Configure(Infrastructure.Storage.ConfigLoader.Load().AppSettings); }
+        catch (Exception) { ToastService.Instance.ShowWarning(LocalizationService.Get("ConfigSaveFailed")); }
+        _viewModel.Refresh();
     }
 }

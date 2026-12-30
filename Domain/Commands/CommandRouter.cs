@@ -53,15 +53,12 @@ public class CommandRouter
     private static readonly Regex PureMathRegex = new(@"^[A-Za-z_\d\s\+\-\*\/%\^\(\)\.,]+$", RegexOptions.Compiled);
 
     /// <summary>
-    /// 匹配 Google 搜索的正则表达式，格式为: g 关键字
-    /// </summary>
-    /// <summary>
     /// 匹配单位换算的正则表达式，格式为: {数字} {源单位} to/in {目标单位}
     /// 例如: 100 km to mile, 30 c to f, 1 nautical mile to km
     /// 单位部分允许多词别名（如 "nautical mile"），与 UnitConverter 别名表保持一致。
     /// </summary>
     private static readonly Regex UnitConvertRegex = new(
-        @"^(-?\d+\.?\d*)\s*([a-zA-Z°/]+(?:\s+[a-zA-Z°/]+)*|[\u4e00-\u9fff]+)\s+(?:to|in|转|换)\s+([a-zA-Z°/]+(?:\s+[a-zA-Z°/]+)*|[\u4e00-\u9fff]+)$",
+        @"^(-?\d+\.?\d*)\s*([a-zA-Z°/2²]+(?:\s+[a-zA-Z°/2²]+)*|[\u4e00-\u9fff]+)\s+(?:to|in|转|换)\s+([a-zA-Z°/2²]+(?:\s+[a-zA-Z°/2²]+)*|[\u4e00-\u9fff]+)$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>
@@ -83,14 +80,14 @@ public class CommandRouter
     /// 匹配RGB格式
     /// </summary>
     private static readonly Regex ColorRgbRegex = new(
-        @"^(?:rgb\s*\(\s*)?(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)?$",
+        @"^(?:(?<open>rgb)\s*\(\s*)?(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?(open)\))$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>
     /// 匹配HSL格式
     /// </summary>
     private static readonly Regex ColorHslRegex = new(
-        @"^(?:hsl\s*\(\s*)?(\d{1,3})\s*,\s*(\d{1,3})%?\s*,\s*(\d{1,3})%?\s*\)?$",
+        @"^(?:(?<open>hsl)\s*\(\s*)?(\d{1,3})\s*,\s*(\d{1,3})%?\s*,\s*(\d{1,3})%?\s*(?(open)\))$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     // ── 文本工具 ──────────────────────────────────────────────
@@ -102,97 +99,63 @@ public class CommandRouter
     private static readonly Regex JsonToolRegex = new(@"^json\s+(.+)$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Singleline);
 
     // 文本命令建议列表
-    private static readonly (string Keyword, string Description, string Icon)[] TextCommandSuggestions =
+    private static readonly (string Keyword, string Description)[] TextCommandSuggestions =
     {
-        ("base64", "Base64 编码", "B"),
-        ("base64d", "Base64 解码", "B"),
-        ("md5", "MD5 哈希", "M"),
-        ("sha256", "SHA-256 哈希", "S"),
-        ("url", "URL 编码/解码", "U"),
-        ("json", "JSON 格式化", "J")
+        ("base64", "TextBase64Encode"), ("base64d", "TextBase64Decode"), ("md5", "MD5"),
+        ("sha256", "SHA-256"), ("url", "TextUrlEncode"), ("json", "JSON"), ("qr", "QRCodeGenerate")
     };
 
-    /// <summary>
-    /// 初始化命令路由器
-    /// </summary>
-    /// <param name="usageTracker">使用记录跟踪器实例</param>
-    public CommandRouter(UsageTracker usageTracker) => _usageTracker = usageTracker;
+    private readonly Core.Interfaces.IExchangeRateService _rates;
+
+    public CommandRouter(UsageTracker usageTracker, Core.Interfaces.IExchangeRateService? rates = null)
+    {
+        _usageTracker = usageTracker;
+        _rates = rates ?? ExchangeRateService.Instance;
+    }
 
     /// <summary>
     /// 尝试将用户输入解析为命令并异步执行。
-    /// 依次匹配 PowerShell 命令、计算表达式和 Google 搜索。
+    /// 显式命令优先，识别单位和货币后才尝试无前缀的数学表达式。
     /// </summary>
     /// <param name="input">用户输入的原始文本</param>
     /// <returns>如果匹配到命令则返回对应的搜索结果，否则返回 null</returns>
-    public async Task<SearchResult?> TryHandleCommandAsync(string input)
+    public async Task<SearchResult?> TryHandleCommandAsync(string input, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(input)) return null;
 
-        Logger.Debug($"Input: '{input}'");
 
         // PowerShell 命令（> command）——搜索阶段仅构造预览项，不启动进程；
         // 实际执行移至用户显式确认（Enter / Ctrl+数字）后的 ExecutePowerShellCommandAsync
         var psMatch = PowerShellRegex.Match(input);
-        Logger.Debug($"PowerShellRegex: {psMatch.Success}");
         if (psMatch.Success) return BuildPowerShellPreview(psMatch.Groups[1].Value);
 
         // 数学计算（calc expression）
         var calcMatch = CalcRegex.Match(input);
-        Logger.Debug($"CalcRegex: {calcMatch.Success}, Groups[1]: '{calcMatch.Groups[1].Value}'");
         if (calcMatch.Success) return Calculate(calcMatch.Groups[1].Value);
 
-        // 纯数学表达式（无 calc 前缀，例如 2+2）
-        var pureMathMatch = PureMathRegex.Match(input);
-        Logger.Debug($"PureMathRegex: {pureMathMatch.Success}");
-        if (pureMathMatch.Success)
-        {
-            var trimmed = input.Trim();
-            if (trimmed.Length > 0 && LooksLikeMathExpression(trimmed)) return Calculate(trimmed);
-        }
-
-        // 货币换算（优先于单位换算，例如 100 USD to CNY）
-        var currencyMatch = CurrencyConvertRegex.Match(input);
-        Logger.Debug($"CurrencyConvertRegex: {currencyMatch.Success}");
-        if (currencyMatch.Success)
-        {
-            return await ConvertCurrencyAsync(currencyMatch.Groups[1].Value, currencyMatch.Groups[2].Value, currencyMatch.Groups[3].Value);
-        }
-
-        // 颜色转换（例如 #E67E22, rgb(255,0,0), hsl(0,100%,50%)）
-        // 尝试HEX格式
-        var hexMatch = ColorHexRegex.Match(input);
-        if (hexMatch.Success)
-        {
-            var colorResult = ConvertColor(hexMatch.Value);
-            if (colorResult != null) return colorResult;
-        }
-
-        // 尝试RGB格式
-        var rgbMatch = ColorRgbRegex.Match(input);
-        if (rgbMatch.Success)
-        {
-            var colorResult = ConvertColor(rgbMatch.Value);
-            if (colorResult != null) return colorResult;
-        }
-
-        // 尝试HSL格式
-        var hslMatch = ColorHslRegex.Match(input);
-        if (hslMatch.Success)
-        {
-            var colorResult = ConvertColor(hslMatch.Value);
-            if (colorResult != null) return colorResult;
-        }
-
-        // 单位换算（优先于 Google 搜索，避免被 "g" 误匹配）
+        // 单位优先，避免把 km/h 或负温度当作算式
         var unitMatch = UnitConvertRegex.Match(input);
-        Logger.Debug($"UnitConvertRegex: {unitMatch.Success}");
         if (unitMatch.Success)
         {
             var converted = ConvertUnit(unitMatch.Groups[1].Value, unitMatch.Groups[2].Value, unitMatch.Groups[3].Value);
             if (converted != null) return converted;
         }
 
-        // 文本工具（base64 / base64d / md5 / sha256 / url / json）
+        // 货币换算
+        var currencyMatch = CurrencyConvertRegex.Match(input);
+        if (currencyMatch.Success)
+        {
+            return await ConvertCurrencyAsync(currencyMatch.Groups[1].Value, currencyMatch.Groups[2].Value, currencyMatch.Groups[3].Value, cancellationToken);
+        }
+
+        // A numeric input is a number. Use #123 or #123456 for a numeric hex color.
+        if (ColorHexRegex.IsMatch(input) && !input.All(char.IsDigit)) return ConvertColor(input);
+        var rgb = ColorRgbRegex.Match(input);
+        if (rgb.Success) return ConvertColor(input, rgb);
+        var hsl = ColorHslRegex.Match(input);
+        if (hsl.Success) return ConvertColor(input, hsl, isHsl: true);
+
+        // 文本工具
         var base64Match = Base64Regex.Match(input);
         if (base64Match.Success) return TextBase64Encode(base64Match.Groups[1].Value);
 
@@ -210,6 +173,13 @@ public class CommandRouter
 
         var jsonMatch = JsonToolRegex.Match(input);
         if (jsonMatch.Success) return TextJson(jsonMatch.Groups[1].Value);
+
+        var pureMathMatch = PureMathRegex.Match(input);
+        if (pureMathMatch.Success)
+        {
+            var trimmed = input.Trim();
+            if (trimmed.Length > 0 && LooksLikeMathExpression(trimmed)) return Calculate(trimmed);
+        }
 
         return null;
     }
@@ -235,9 +205,9 @@ public class CommandRouter
                 suggestions.Add(new SearchResult
                 {
                     Title = cmd.Keyword,
-                    Subtitle = cmd.Description + " - " + LocalizationService.Get("TextToolHint"),
-                    Type = SearchResultType.Command,
-                    IconText = cmd.Icon,
+                    Subtitle = (cmd.Description is "MD5" or "SHA-256" or "JSON" ? cmd.Description : LocalizationService.Get(cmd.Description)),
+                    Type = SearchResultType.Suggestion,
+                    Id = "suggest:" + cmd.Keyword,
                     GroupLabel = LocalizationService.Get("GroupText"),
                     GroupOrder = 6,
                     MatchScore = 0.9 // 高分确保显示
@@ -359,10 +329,12 @@ public class CommandRouter
             || string.Equals(input, "e", StringComparison.OrdinalIgnoreCase))
             return true;
 
-        if (input.IndexOfAny(new[] { '+', '-', '*', '/', '%', '^' }) >= 0)
+        // Keep file and app names such as "my-app" available to the other providers.
+        if (input.IndexOfAny(['+', '-', '*', '/', '%', '^']) >= 0 &&
+            Regex.IsMatch(input, @"^[\s(+\-]*(?:\d|\.\d|(?:pi|e)\b)", RegexOptions.IgnoreCase))
             return true;
 
-        if (Regex.IsMatch(input, @"^(?:abs|sign|floor|ceil|round|min|max|sqrt|log10?|sin|cos|tan|asin|acos|atan|rad|deg)\s*\(", RegexOptions.IgnoreCase))
+        if (Regex.IsMatch(input, @"^(?:abs|sign|floor|ceil|round|min|max|sqrt|log(?:10)?|sin|cos|tan|asin|acos|atan|rad|deg)\s*\(", RegexOptions.IgnoreCase))
             return true;
 
         // 纯数字/小数/科学计数法，避免影响单位、颜色、汇率等其它输入类型
@@ -374,23 +346,22 @@ public class CommandRouter
     /// </summary>
     /// <param name="expression">要计算的数学表达式字符串</param>
     /// <returns>包含计算结果的搜索结果对象</returns>
-    private SearchResult Calculate(string expression)
+    internal static SearchResult Calculate(string expression)
     {
         var result = new SearchResult { Title = expression, Type = SearchResultType.Calculator, Path = expression };
         try
         {
-            string sanitized = expression;
-            double computed = MathParser.Evaluate(sanitized);
-            string computedStr = double.IsPositiveInfinity(computed) ? "∞"
-                               : double.IsNegativeInfinity(computed) ? "-∞"
-                               : double.IsNaN(computed) ? "NaN"
-                               : (Math.Abs(computed) >= 1e9 || (Math.Abs(computed) < 0.005 && computed != 0))
-                                 ? computed.ToString("G4", System.Globalization.CultureInfo.InvariantCulture)
-                                 : Math.Round(computed, 2, MidpointRounding.AwayFromZero).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-            // 结果作为主标题；表达式在搜索框已可见，副标题留空
-            result.Title = computedStr;
-            result.Data = new CommandResult { Success = true, Output = computedStr };
-            _usageTracker.RecordUsage($"calc:{expression}");
+            double computed = MathParser.Evaluate(expression);
+            if (!double.IsFinite(computed))
+            {
+                result.Subtitle = LocalizationService.Get("CalcError");
+                result.Data = new CommandResult { Success = false, Error = result.Subtitle };
+                return result;
+            }
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            string value = computed.ToString("G15", culture);
+            result.Title = (double.Parse(value, culture) == computed ? "" : "≈ ") + value;
+            result.Data = new CommandResult { Success = true, Output = value };
         }
         catch (MathParserException)
         {
@@ -411,7 +382,7 @@ public class CommandRouter
     /// <summary>
     /// 异步执行货币换算
     /// </summary>
-    private async Task<SearchResult> ConvertCurrencyAsync(string amountStr, string fromCurrency, string toCurrency)
+    private async Task<SearchResult> ConvertCurrencyAsync(string amountStr, string fromCurrency, string toCurrency, CancellationToken cancellationToken)
     {
         if (!double.TryParse(amountStr, System.Globalization.CultureInfo.InvariantCulture, out double amount))
         {
@@ -428,21 +399,8 @@ public class CommandRouter
         }
 
         // 显示"正在获取汇率"提示（绿色字体）
-        var fetchingResult = new SearchResult
-        {
-            Title = LocalizationService.Get("ExchangeRateFetching"),
-            Subtitle = $"{amount.ToString(System.Globalization.CultureInfo.InvariantCulture)} {fromCurrency.ToUpper()} → {toCurrency.ToUpper()}...",
-            Type = SearchResultType.Calculator,
-            GroupLabel = "",
-            GroupOrder = 0,
-            MatchScore = 1.0,
-            IconText = "💱",
-            QueryMatch = LocalizationService.Get("ExchangeRateFetching")
-        };
-
-        // 异步获取汇率
-        var rateResult = await ExchangeRateService.Instance.ConvertAsync(amount, fromCurrency, toCurrency);
-
+        var rateResult = await _rates.ConvertAsync(amount, fromCurrency, toCurrency, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         if (rateResult.Success)
         {
             // SubtitleSmall: 转换结果数字（大字显示）
@@ -463,7 +421,8 @@ public class CommandRouter
                 GroupOrder = 0,
                 MatchScore = 1.0,
                 IconText = "💱",
-                QueryMatch = rateResult.Result       // 点击复制结果数字
+                Data = new CommandResult { Success = true, Output = rateResult.Amount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) },
+                AlternateCopy = $"{rateResult.Result} {toCurrency.ToUpperInvariant()}"
             };
         }
         else
@@ -471,7 +430,7 @@ public class CommandRouter
             // 错误信息（红色显示）
             return new SearchResult
             {
-                Title = rateResult.Result,
+                Title = rateResult.Result ?? LocalizationService.Get("ExchangeRateApiError"),
                 Subtitle = "",
                 Type = SearchResultType.Calculator,
                 GroupLabel = "",
@@ -487,45 +446,23 @@ public class CommandRouter
     /// 颜色转换：HEX ↔ RGB ↔ HSL
     /// 支持输入格式: #RRGGBB, rgb(r,g,b), hsl(h,s%,l%)
     /// </summary>
-    private SearchResult? ConvertColor(string colorInput)
+    private SearchResult? ConvertColor(string colorInput, Match? channels = null, bool isHsl = false)
     {
         try
         {
             int r, g, b;
             string input = colorInput.Trim();
-            string inputLower = input.ToLower();
-
-            // 解析输入颜色
-            if (inputLower.StartsWith("rgb"))
+            if (channels != null)
             {
-                // RGB格式: rgb(255, 0, 0) 或 255,0,0
-                var match = System.Text.RegularExpressions.Regex.Match(input, @"rgb\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                if (match.Success)
+                int first = int.Parse(channels.Groups[1].Value);
+                int second = int.Parse(channels.Groups[2].Value);
+                int third = int.Parse(channels.Groups[3].Value);
+                if (isHsl)
                 {
-                    r = int.Parse(match.Groups[1].Value);
-                    g = int.Parse(match.Groups[2].Value);
-                    b = int.Parse(match.Groups[3].Value);
+                    if (first > 360 || second > 100 || third > 100) return null;
+                    HslToRgb(first, second / 100.0, third / 100.0, out r, out g, out b);
                 }
-                else
-                {
-                    return null;
-                }
-            }
-            else if (inputLower.StartsWith("hsl"))
-            {
-                // HSL格式: hsl(0, 100%, 50%) 或 0,100%,50%
-                var match = System.Text.RegularExpressions.Regex.Match(input, @"hsl\s*\(\s*(\d+)\s*,\s*(\d+)%?\s*,\s*(\d+)%?\s*\)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                if (match.Success)
-                {
-                    double hVal = double.Parse(match.Groups[1].Value);
-                    double sVal = double.Parse(match.Groups[2].Value) / 100.0;
-                    double lVal = double.Parse(match.Groups[3].Value) / 100.0;
-                    HslToRgb(hVal, sVal, lVal, out r, out g, out b);
-                }
-                else
-                {
-                    return null;
-                }
+                else (r, g, b) = (first, second, third);
             }
             else
             {
@@ -569,7 +506,7 @@ public class CommandRouter
             {
                 Title = hexStr,
                 Subtitle = $"{rgbStr} · {hslStr}",
-                Type = SearchResultType.Calculator,
+                Type = SearchResultType.Color,
                 GroupLabel = "",
                 GroupOrder = 0,
                 MatchScore = 1.0,
@@ -631,7 +568,7 @@ public class CommandRouter
     {
         if (s == 0)
         {
-            r = g = b = (int)(l * 255);
+            r = g = b = (int)Math.Round(l * 255);
             return;
         }
 
@@ -639,9 +576,9 @@ public class CommandRouter
         double p = 2 * l - q;
         double hNorm = h / 360.0;
 
-        r = (int)(HueToRgb(p, q, hNorm + 1.0 / 3) * 255);
-        g = (int)(HueToRgb(p, q, hNorm) * 255);
-        b = (int)(HueToRgb(p, q, hNorm - 1.0 / 3) * 255);
+        r = (int)Math.Round(HueToRgb(p, q, hNorm + 1.0 / 3) * 255);
+        g = (int)Math.Round(HueToRgb(p, q, hNorm) * 255);
+        b = (int)Math.Round(HueToRgb(p, q, hNorm - 1.0 / 3) * 255);
     }
 
     private double HueToRgb(double p, double q, double t)
@@ -743,7 +680,9 @@ public class CommandRouter
             Path = title,
             IconText = "📐",
             MatchScore = 2.0,
-            Data = new CommandResult { Success = true, Output = title }
+            AlternateCopy = title,
+            SubtitleSmall = symbol == "≈" ? "≈ " + title : "",
+            Data = new CommandResult { Success = true, Output = convertedValue.ToString("G15", System.Globalization.CultureInfo.InvariantCulture) }
         };
     }
 

@@ -302,8 +302,7 @@ public class TrayService : ITrayService
             return;
 
         ExitRequested?.Invoke(this, EventArgs.Empty);
-        Dispose();
-        global::System.Windows.Application.Current.Shutdown();
+
     }
 
     /// <summary>

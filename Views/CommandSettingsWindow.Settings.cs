@@ -11,6 +11,7 @@ using Microsoft.Win32;
 using Quanta.Core;
 using Quanta.Core.Config;
 using Quanta.Infrastructure.Storage;
+using Quanta.Infrastructure.System;
 using Quanta.Presentation.Helpers;
 
 namespace Quanta.Views;
@@ -49,7 +50,15 @@ public partial class CommandSettingsWindow
             StartWithWindowsCheck.IsChecked = IsStartWithWindowsEnabled();
             MaxResultsBox.Text = config.AppSettings.MaxResults.ToString();
             QRCodeThresholdBox.Text = config.AppSettings.QRCodeThreshold.ToString();
-            DarkThemeCheck.IsChecked = config.Theme?.Equals("Dark", StringComparison.OrdinalIgnoreCase) ?? false;
+            DarkThemeCheck.IsChecked = ThemeService.IsDark(config.Theme);
+            SystemThemeCheck.IsChecked = config.Theme == "System";
+            DarkThemeCheck.IsEnabled = config.Theme != "System";
+            ReduceMotionCheck.IsChecked = config.AppSettings.ReduceMotion;
+            StartMenuCheck.IsChecked = config.AppSettings.IndexStartMenu;
+            InitialsCheck.IsChecked = config.AppSettings.MatchInitials;
+            PauseHistory.IsChecked = config.AppSettings.ClipboardPaused;
+            ProtectHistory.IsChecked = config.AppSettings.ProtectClipboardHistory;
+            RetentionBox.Text = config.AppSettings.ClipboardRetentionDays.ToString();
         }
         finally
         {
@@ -70,20 +79,51 @@ public partial class CommandSettingsWindow
     {
         if (_suppressSettingsEvents) return;
 
-        bool isDark = DarkThemeCheck.IsChecked == true;
-
-        var config = ConfigLoader.Load();
-        config.Theme = isDark ? "Dark" : "Light";
-        ConfigLoader.Save(config);
-
-        ThemeService.ApplyTheme(isDark ? "Dark" : "Light");
-        SetDarkTheme(isDark);
-        ToastService.Instance.SetTheme(isDark);
-
-        if (Owner is MainWindow mainWindow)
-            mainWindow.UpdateThemeIcon(isDark);
-
+        var config = ConfigLoader.Draft();
+        config.Theme = SystemThemeCheck.IsChecked == true ? "System" : DarkThemeCheck.IsChecked == true ? "Dark" : "Light";
+        if (!ConfigLoader.TrySave(config)) { LoadAppSettings(); return; }
+        bool dark = ThemeService.IsDark(config.Theme);
+        SetDarkTheme(dark);
+        if (Owner is MainWindow mainWindow) mainWindow.ApplyTheme(dark);
+        LoadAppSettings();
         ShowAutoSaveToast();
+    }
+
+    private void PreferencesChanged(object sender, RoutedEventArgs e)
+    {
+        if (_suppressSettingsEvents) return;
+        var config = ConfigLoader.Draft();
+        var settings = config.AppSettings;
+        settings.ReduceMotion = ReduceMotionCheck.IsChecked == true;
+        settings.IndexStartMenu = StartMenuCheck.IsChecked == true;
+        settings.MatchInitials = InitialsCheck.IsChecked == true;
+        settings.ClipboardPaused = PauseHistory.IsChecked == true;
+        settings.ProtectClipboardHistory = ProtectHistory.IsChecked == true;
+        if (int.TryParse(RetentionBox.Text, out int days)) settings.ClipboardRetentionDays = Math.Clamp(days, 1, 365);
+        RetentionBox.Text = settings.ClipboardRetentionDays.ToString();
+        if (!ConfigLoader.TrySave(config)) { LoadAppSettings(); return; }
+        if (Owner is MainWindow main) main.ConfigureClipboard();
+        UpdateHistoryInfo();
+        ShowAutoSaveToast();
+    }
+
+    private void UpdateHistoryInfo()
+    {
+        HistoryInfo.Text = LocalizationService.Get(ClipboardHistoryService.Instance.HasLegacyFile ? "LegacyHistory" : "ClipHint");
+    }
+
+    private void ClearHistory_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ActionDialog.Show(this, ClipboardSection.Text, LocalizationService.Get("ClearHistory"),
+            LocalizationService.Get("Delete"), "Cancel")) return;
+        try
+        {
+            ClipboardHistoryService.Instance.Clear();
+            if (Owner is MainWindow main) main.ConfigureClipboard();
+            UpdateHistoryInfo();
+            ToastService.Instance.ShowSuccess(LocalizationService.Get("Deleted"));
+        }
+        catch (Exception) { ToastService.Instance.ShowError(LocalizationService.Get("ConfigSaveFailed")); }
     }
 
     /// <summary>
@@ -107,14 +147,14 @@ public partial class CommandSettingsWindow
                 key.DeleteValue(AppRegistryName, throwOnMissingValue: false);
             }
 
-            var config = ConfigLoader.Load();
+            var config = ConfigLoader.Draft();
             config.AppSettings.StartWithWindows = enable;
-            ConfigLoader.Save(config);
+            if (!ConfigLoader.TrySave(config)) return;
             ShowAutoSaveToast();
         }
         catch (Exception ex)
         {
-            ToastService.Instance.ShowError($"开机启动设置失败: {ex.Message}");
+            ToastService.Instance.ShowError(LocalizationService.Get("ConfigSaveFailed") + " " + ex.Message);
         }
     }
 
@@ -175,9 +215,9 @@ public partial class CommandSettingsWindow
     {
         if (int.TryParse(MaxResultsBox.Text, out int val) && val >= 1 && val <= 50)
         {
-            var config = ConfigLoader.Load();
+            var config = ConfigLoader.Draft();
             config.AppSettings.MaxResults = val;
-            ConfigLoader.Save(config);
+            if (!ConfigLoader.TrySave(config)) return;
             ShowAutoSaveToast();
         }
         else
@@ -198,9 +238,9 @@ public partial class CommandSettingsWindow
     {
         if (int.TryParse(QRCodeThresholdBox.Text, out int val) && val >= 5 && val <= 100)
         {
-            var config = ConfigLoader.Load();
+            var config = ConfigLoader.Draft();
             config.AppSettings.QRCodeThreshold = val;
-            ConfigLoader.Save(config);
+            if (!ConfigLoader.TrySave(config)) return;
             ShowAutoSaveToast();
         }
         else
@@ -250,7 +290,7 @@ public partial class CommandSettingsWindow
     /// <summary>保存文件搜索设置到配置</summary>
     private void SaveFileSearchSettings()
     {
-        var config = ConfigLoader.Load();
+        var config = ConfigLoader.Draft();
 
         config.FileSearchSettings.Enabled = FileSearchEnabledCheck.IsChecked == true;
 
@@ -268,7 +308,7 @@ public partial class CommandSettingsWindow
             // 验证目录是否存在
             if (!Directory.Exists(line))
             {
-                invalidLines.Add($"第 {i + 1} 行: {line}");
+                invalidLines.Add($"{i + 1} · {line}");
             }
             else
             {
@@ -299,7 +339,7 @@ public partial class CommandSettingsWindow
 
         config.FileSearchSettings.Recursive = FileSearchRecursiveCheck.IsChecked == true;
 
-        ConfigLoader.Save(config);
+        if (!ConfigLoader.TrySave(config)) return;
         ShowAutoSaveToast();
     }
 

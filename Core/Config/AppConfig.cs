@@ -74,6 +74,7 @@ public class HotkeyConfig
 /// </summary>
 public class CommandConfig
 {
+    public CommandConfig Copy() => (CommandConfig)MemberwiseClone();
     /// <summary>命令唯一标识符（GUID）</summary>
     [JsonPropertyName("Id")] public string Id { get; set; } = Guid.NewGuid().ToString();
 
@@ -126,6 +127,8 @@ public class CommandConfig
     [JsonPropertyName("IsBuiltIn")] public bool IsBuiltIn { get; set; } = false;
 
     /// <summary>参数替换占位符，用于在路径或参数中动态替换用户输入</summary>
+    public string Aliases { get; set; } = "";
+    public bool Pinned { get; set; }
     [JsonPropertyName("ParamPlaceholder")] public string ParamPlaceholder { get; set; } = "{param}";
 
     /// <summary>分组标识键（国际化 key），仅内置命令使用，不序列化到配置文件</summary>
@@ -216,7 +219,14 @@ public class AppSettings
     /// <summary>搜索结果最大显示条数</summary>
     [JsonPropertyName("MaxResults")] public int MaxResults { get; set; } = 10;
 
-    /// <summary>自动生成二维码的文本长度阈值，超过此长度自动生成二维码</summary>
+    public bool IndexStartMenu { get; set; } = true;
+    public bool MatchInitials { get; set; } = true;
+    public bool ReduceMotion { get; set; }
+    public bool ClipboardPaused { get; set; }
+    public bool ProtectClipboardHistory { get; set; }
+    public int ClipboardRetentionDays { get; set; } = 7;
+
+    /// <summary>未匹配其他工具时自动预览二维码的文本长度阈值</summary>
     [JsonPropertyName("QRCodeThreshold")] public int QRCodeThreshold { get; set; } = 20;
 
     /// <summary>是否启用自动更新</summary>

@@ -38,7 +38,11 @@ public enum SearchResultType
     /// <summary>系统操作（设置、关于、切换语言）</summary>
     SystemAction,
     /// <summary>录音命令</summary>
-    RecordCommand
+    RecordCommand,
+    Clipboard,
+    Suggestion,
+    Color,
+    Notice
 }
 
 /// <summary>
@@ -46,7 +50,53 @@ public enum SearchResultType
 /// </summary>
 public class SearchResult
 {
-    /// <summary>搜索结果唯一标识符（GUID）</summary>
+    public string DisplayName => CommandConfig != null && !string.IsNullOrWhiteSpace(CommandConfig.Name)
+        ? CommandConfig.Name : !string.IsNullOrEmpty(SubtitleSmall) ? SubtitleSmall : Title;
+    public string Detail => CommandConfig != null
+        ? string.Join("   ·   ", new[] { Title, InlineParameter ?? (CommandConfig.IsBuiltIn ? "" : Path) }
+            .Where(t => !string.IsNullOrWhiteSpace(t))) : Subtitle;
+    public string Shortcut => CanExecute && Index is >= 1 and <= 9 ? $"Ctrl+{Index}" : "";
+    public string Symbol => Type switch
+    {
+        SearchResultType.Application => "\uE8A9",
+        SearchResultType.File or SearchResultType.RecentFile => "\uE8A5",
+        SearchResultType.Window => "\uE7F4",
+        SearchResultType.Clipboard => "\uE77F",
+        SearchResultType.Calculator => "\uE8EF",
+        SearchResultType.Suggestion => "\uE8B1",
+        SearchResultType.SystemAction when Path == "exit" => "\uE8AC",
+        SearchResultType.SystemAction => "\uE713",
+        SearchResultType.Notice => "\uE7BA",
+        _ when RequiresConfirmation => "\uE7E8",
+        _ when CommandConfig?.Type.Equals("url", StringComparison.OrdinalIgnoreCase) == true => "\uE774",
+        _ when CommandConfig?.Type.Equals("directory", StringComparison.OrdinalIgnoreCase) == true => "\uE8B7",
+        _ => "\uE756"
+    };
+    public string? InlineParameter { get; set; }
+    public string? AlternateCopy { get; set; }
+    public string? CopyValue => Type switch
+    {
+        SearchResultType.Color => ColorInfo?.Hex,
+        SearchResultType.Clipboard => Data as string,
+        SearchResultType.Calculator when Data is CommandResult { Success: true } output => output.Output,
+        _ => null
+    };
+
+    public bool CanExecute => Type switch
+    {
+        SearchResultType.Notice => false,
+        SearchResultType.Calculator or SearchResultType.Color or SearchResultType.Clipboard =>
+            !string.IsNullOrEmpty(CopyValue),
+        SearchResultType.QRCode => QRCodeImage != null,
+        SearchResultType.CustomCommand => CommandConfig?.Enabled == true,
+        _ => true
+    };
+
+    public bool RequiresConfirmation => CommandPolicy.IsProtected(CommandConfig);
+    public bool HasParameter => Type == SearchResultType.RecordCommand ||
+        (Type == SearchResultType.CustomCommand && CommandPolicy.HasParameter(CommandConfig));
+
+    /// <summary>稳定 ID 用于保留选择及记录使用频率。</summary>
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>搜索结果标题，通常显示命令关键字或应用名称</summary>
@@ -126,6 +176,16 @@ public class RecordCommandData : INotifyPropertyChanged
     private string _outputPath = "";
     private string _filePrefix = "";
 
+    public string[] Sources => ["Mic", "Speaker", "Mic&Speaker"];
+    public string[] Formats => ["m4a", "mp3"];
+    public int[] Bitrates => [32, 64, 96, 128, 160];
+    public int[] ChannelOptions => [1, 2];
+    public string StartLabel => LocalizationService.Get("RecordCommandDesc");
+    public string SourceLabel => LocalizationService.Get("RecordSource");
+    public string FormatLabel => LocalizationService.Get("RecordFormat");
+    public string BitrateLabel => LocalizationService.Get("RecordBitrate");
+    public string ChannelsLabel => LocalizationService.Get("RecordChannels");
+
     /// <summary>录制文件名前缀（用户输入参数）</summary>
     public string FilePrefix { get => _filePrefix; set { _filePrefix = value; OnPropertyChanged(); OnPropertyChanged(nameof(OutputFileName)); } }
 
@@ -165,21 +225,6 @@ public class RecordCommandData : INotifyPropertyChanged
     public string ChannelsDisplay => _channels == 1
         ? LocalizationService.Get("RecordChannelMono")
         : LocalizationService.Get("RecordChannelStereo");
-
-    /// <summary>录制源芯片 Tooltip（本地化）</summary>
-    public string SourceTooltip => LocalizationService.Get("RecordRightClickSource");
-
-    /// <summary>格式芯片 Tooltip（本地化）</summary>
-    public string FormatTooltip => LocalizationService.Get("RecordRightClickFormat");
-
-    /// <summary>码率芯片 Tooltip（本地化）</summary>
-    public string BitrateTooltip => LocalizationService.Get("RecordRightClickBitrate");
-
-    /// <summary>声道芯片 Tooltip（本地化）</summary>
-    public string ChannelsTooltip => LocalizationService.Get("RecordRightClickChannels");
-
-    /// <summary>芯片操作提示文字（本地化），显示在芯片行下方</summary>
-    public string ChipHint => LocalizationService.Get("RecordChipHint");
 
     /// <summary>预览输出文件名</summary>
     public string OutputFileName

@@ -17,8 +17,6 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using WpfButton = System.Windows.Controls.Button;
-using WpfImage = System.Windows.Controls.Image;
 using WpfMouseButtonEventArgs = System.Windows.Input.MouseButtonEventArgs;
 using WpfMouseButtonState = System.Windows.Input.MouseButtonState;
 using GdiImage = System.Drawing.Image;
@@ -41,7 +39,8 @@ public partial class RecordingOverlayWindow : Window
     [DllImport("user32.dll")]
     private static extern int SetWindowLong(IntPtr hwnd, int nIndex, int dwNewLong);
     private const int GWL_EXSTYLE = -20;
-    private const int WS_EX_NOACTIVATE = 0x08000000;
+    private static bool ReducedMotion =>
+        !SystemParameters.ClientAreaAnimation || Infrastructure.Storage.ConfigLoader.Load().AppSettings.ReduceMotion;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
 
     // ── GIF 动画（System.Drawing 正确合成帧 + WriteableBitmap 零闪烁显示）──
@@ -149,17 +148,16 @@ public partial class RecordingOverlayWindow : Window
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        // 设置 WS_EX_NOACTIVATE 防止窗口抢焦点
+        // ShowActivated=False avoids taking focus on open. Allow explicit keyboard interaction.
         var hwnd = new WindowInteropHelper(this).Handle;
         var exStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
-        SetWindowLong(hwnd, GWL_EXSTYLE, exStyle | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+        SetWindowLong(hwnd, GWL_EXSTYLE, exStyle | WS_EX_TOOLWINDOW);
 
         // 创建 WriteableBitmap 并设置为 Image.Source（整个生命周期只设这一次）
         _frameBuffer = new WriteableBitmap(GifSize, GifSize, 96, 96, PixelFormats.Pbgra32, null);
         RecordingIcon.Source = _frameBuffer;
 
-        // 加载按钮图标
-        LoadButtonImages();
+
 
         // 预加载暂停图标像素（避免暂停切换时在 UI 线程做文件 I/O）
         _pauseIconPixels = PreloadImagePixels(ResourcePath("recording-pause.png"));
@@ -198,6 +196,12 @@ public partial class RecordingOverlayWindow : Window
     {
         Dispatcher.InvokeAsync(() =>
         {
+            if (ReducedMotion)
+            {
+                LoadingOverlay.Visibility = Visibility.Collapsed;
+                MainContent.Opacity = 1;
+                return;
+            }
             // 淡出加载层
             var fadeOut = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(150));
             fadeOut.Completed += (s, e) =>
@@ -216,9 +220,7 @@ public partial class RecordingOverlayWindow : Window
 
     private void PositionWindow()
     {
-        var screen = SystemParameters.WorkArea;
-        Left = screen.Right - Width - 100;
-        Top = (screen.Height - Height) / 2;
+        WindowPlacement.Place(this, new System.Windows.Interop.WindowInteropHelper(System.Windows.Application.Current.MainWindow).Handle, true);
     }
 
     // ── WriteableBitmap 像素操作 ─────────────────────────────────────
@@ -363,7 +365,7 @@ public partial class RecordingOverlayWindow : Window
         // 显示当前帧
         WriteFrameToBuffer(_gifFramePixels[_gifFrameIndex]);
 
-        if (_gifFramePixels.Count > 1)
+        if (_gifFramePixels.Count > 1 && !ReducedMotion)
         {
             int delayMs = _gifFrameDelays.Length > 0 ? _gifFrameDelays[0] : 40;
             _gifTimer = new DispatcherTimer(DispatcherPriority.Render)
@@ -417,6 +419,7 @@ public partial class RecordingOverlayWindow : Window
     /// </summary>
     private void AnimateIconTransition(Action swapPixels)
     {
+        if (ReducedMotion) { swapPixels(); return; }
         // 先停止任何正在进行的动画，确保从干净状态开始
         RecordingIcon.BeginAnimation(UIElement.OpacityProperty, null);
         IconScaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, null);
@@ -526,34 +529,6 @@ public partial class RecordingOverlayWindow : Window
 
     // ── 按钮图标加载 ─────────────────────────────────────────────────
 
-    private void LoadButtonImages()
-    {
-        Logger.Debug("RecordingOverlayWindow: LoadButtonImages");
-        SetButtonImage(PauseButton, "PauseImage", "pause.png");
-        SetButtonImage(ResumeButton, "ResumeImage", "start.png");
-        SetButtonImage(StopButton, "StopImage", "stop.png");
-        SetButtonImage(DropButton, "DropImage", "drop.png");
-        SetButtonImage(HideButton, "HideImage", "hide.png");
-    }
-
-    private static void SetButtonImage(WpfButton button, string imageName, string fileName)
-    {
-        var path = ResourcePath(fileName);
-        if (!File.Exists(path))
-        {
-            Logger.Warn($"RecordingOverlayWindow: Button image not found: {path}");
-            return;
-        }
-
-        var bmp = new BitmapImage(new Uri(path, UriKind.Absolute));
-        if (bmp.CanFreeze) bmp.Freeze();
-
-        if (button.Template?.FindName(imageName, button) is WpfImage img)
-            img.Source = bmp;
-        else
-            Logger.Warn($"RecordingOverlayWindow: Template image '{imageName}' not found");
-    }
-
     // ── 控制按钮事件 ─────────────────────────────────────────────────
 
     private void PauseButton_Click(object sender, RoutedEventArgs e)
@@ -583,6 +558,8 @@ public partial class RecordingOverlayWindow : Window
     private async void DropButton_Click(object sender, RoutedEventArgs e)
     {
         Logger.Debug("RecordingOverlayWindow: DropButton clicked");
+        if (!ActionDialog.Show(this, Title, LocalizationService.Get("RecordDropTooltip"),
+            LocalizationService.Get("Delete"), "Cancel")) return;
         _isDiscarding = true;
         PauseButton.IsEnabled = false;
         ResumeButton.IsEnabled = false;
@@ -687,6 +664,15 @@ public partial class RecordingOverlayWindow : Window
         RootScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
         RootTranslate.BeginAnimation(TranslateTransform.YProperty, null);
 
+        if (ReducedMotion)
+        {
+            RootScale.ScaleX = RootScale.ScaleY = Opacity = 1;
+            RootTranslate.Y = 0;
+            if (hideOnComplete) Hide();
+            if (_notifyIcon != null) _notifyIcon.Visible = hideOnComplete;
+            return;
+        }
+
         const int OutMs = 220;
         const int InMs = 280;
 
@@ -789,6 +775,7 @@ public partial class RecordingOverlayWindow : Window
     {
         Dispatcher.InvokeAsync(() =>
         {
+            Level.Value = e.Peak;
             var dur = e.Duration;
             InfoTextBlock.Text = $"{(int)dur.TotalMinutes:D2}:{dur.Seconds:D2} | {e.EstimatedCompressedDisplay}";
         });
@@ -802,6 +789,8 @@ public partial class RecordingOverlayWindow : Window
             switch (state)
             {
                 case RecordingState.Recording:
+                    PauseButton.Visibility = Visibility.Visible;
+                    ResumeButton.Visibility = Visibility.Collapsed;
                     ShowRecordingIcon();
                     PauseButton.IsEnabled = true;
                     ResumeButton.IsEnabled = false;
@@ -810,6 +799,9 @@ public partial class RecordingOverlayWindow : Window
                     break;
 
                 case RecordingState.Paused:
+                    Level.Value = 0;
+                    PauseButton.Visibility = Visibility.Collapsed;
+                    ResumeButton.Visibility = Visibility.Visible;
                     ShowPauseIcon();
                     PauseButton.IsEnabled = false;
                     ResumeButton.IsEnabled = true;
@@ -840,8 +832,9 @@ public partial class RecordingOverlayWindow : Window
         Logger.Error($"RecordingOverlayWindow: Error: {message}");
         Dispatcher.InvokeAsync(() =>
         {
-            ToastService.Instance.ShowError(message);
-            Close();
+            System.Windows.MessageBox.Show(message, LocalizationService.Get("RecordSaveFailed"),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (IsVisible) Close();
         });
     }
 
@@ -889,6 +882,16 @@ public partial class RecordingOverlayWindow : Window
     /// <summary>截断过长的设备名，最多保留 22 个字符。</summary>
     private static string TruncateDeviceName(string name)
         => name.Length <= 22 ? name : name.Substring(0, 21) + "…";
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        if (_recordingService.State != RecordingState.Idle)
+        {
+            e.Cancel = true;
+            if (_recordingService.State != RecordingState.Stopping) HideToTray();
+        }
+        base.OnClosing(e);
+    }
 
     protected override void OnClosed(EventArgs e)
     {

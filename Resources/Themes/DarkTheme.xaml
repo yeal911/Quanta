@@ -6,30 +6,33 @@
     <!-- 所有界面 XAML 通过 {DynamicResource Key} 引用，切换主题自动刷新 -->
     <!-- ========================================================== -->
 
+    <SolidColorBrush x:Key="MatchText" Color="#8DBDFF"/>
+    <SolidColorBrush x:Key="ShadowBrush" Color="#101827"/>
+
     <!-- 背景 -->
-    <SolidColorBrush x:Key="WindowBackground"           Color="#1E1E1E"/>
-    <SolidColorBrush x:Key="HoverBackground"            Color="#2A2A2A"/>
-    <SolidColorBrush x:Key="MenuItemSelectedBackground" Color="#1E3A5F"/>
-    <SolidColorBrush x:Key="ListItemSelectedBackground" Color="#2D2D2D"/>
-    <SolidColorBrush x:Key="ListItemHoverBackground"    Color="#252525"/>
-    <SolidColorBrush x:Key="AltRowBackground"           Color="#3A3A3A"/>
-    <SolidColorBrush x:Key="RowSelectedBackground"      Color="#FFD700"/>
-    <SolidColorBrush x:Key="RowHoverBackground"         Color="#323232"/>
+    <SolidColorBrush x:Key="WindowBackground"           Color="#171E29"/>
+    <SolidColorBrush x:Key="HoverBackground"            Color="#202A39"/>
+    <SolidColorBrush x:Key="MenuItemSelectedBackground" Color="#23374B"/>
+    <SolidColorBrush x:Key="ListItemSelectedBackground" Color="#23374B"/>
+    <SolidColorBrush x:Key="ListItemHoverBackground"    Color="#202A39"/>
+    <SolidColorBrush x:Key="AltRowBackground"           Color="#202A39"/>
+    <SolidColorBrush x:Key="RowSelectedBackground"      Color="#23374B"/>
+    <SolidColorBrush x:Key="RowHoverBackground"         Color="#202A39"/>
 
     <!-- 前景（文字）-->
-    <SolidColorBrush x:Key="PrimaryText"                Color="#FFFFFF"/>
-    <SolidColorBrush x:Key="SecondaryText"              Color="#C8C8C8"/>
-    <SolidColorBrush x:Key="TertiaryText"               Color="#969696"/>
-    <SolidColorBrush x:Key="SectionHeaderText"          Color="#DCDCDC"/>
-    <SolidColorBrush x:Key="MenuItemSelectedForeground" Color="#60A5FA"/>
-    <SolidColorBrush x:Key="DataGridHeaderText"         Color="#AAAAAA"/>
-    <SolidColorBrush x:Key="RowSelectedForeground"      Color="#000000"/>
-    <SolidColorBrush x:Key="RowNumberText"              Color="#969696"/>
+    <SolidColorBrush x:Key="PrimaryText"                Color="#F2F6FE"/>
+    <SolidColorBrush x:Key="SecondaryText"              Color="#AEBDD1"/>
+    <SolidColorBrush x:Key="TertiaryText"               Color="#AEBDD1"/>
+    <SolidColorBrush x:Key="SectionHeaderText"          Color="#F2F6FE"/>
+    <SolidColorBrush x:Key="MenuItemSelectedForeground" Color="#8DBDFF"/>
+    <SolidColorBrush x:Key="DataGridHeaderText"         Color="#AEBDD1"/>
+    <SolidColorBrush x:Key="RowSelectedForeground"      Color="#F2F6FE"/>
+    <SolidColorBrush x:Key="RowNumberText"              Color="#AEBDD1"/>
 
     <!-- 边框 -->
-    <SolidColorBrush x:Key="WindowBorder"               Color="#3C3C3C"/>
-    <SolidColorBrush x:Key="InputBorder"                Color="#505050"/>
-    <SolidColorBrush x:Key="SeparatorBorder"            Color="#3C3C3C"/>
+    <SolidColorBrush x:Key="WindowBorder"               Color="#39485D"/>
+    <SolidColorBrush x:Key="InputBorder"                Color="#39485D"/>
+    <SolidColorBrush x:Key="SeparatorBorder"            Color="#2E3A4B"/>
     <SolidColorBrush x:Key="DataGridHeaderBorder"       Color="#3C3C3C"/>
     <SolidColorBrush x:Key="GroupHeaderBorder"          Color="#404040"/>
     <SolidColorBrush x:Key="ScrollBarThumbBackground"    Color="#40FFFFFF"/>
@@ -38,12 +41,12 @@
     <SolidColorBrush x:Key="ScrollBarTrackBackground"    Color="#22FFFFFF"/>
 
     <!-- 强调色（文字）：暗色下提亮，保证在深色背景上的对比度 -->
-    <SolidColorBrush x:Key="AccentBlueText"           Color="#60A5FA"/>
-    <SolidColorBrush x:Key="AccentLightBlueText"      Color="#5DADE2"/>
-    <SolidColorBrush x:Key="AccentGreenText"          Color="#27AE60"/>
-    <SolidColorBrush x:Key="AccentOrangeText"         Color="#E67E22"/>
+    <SolidColorBrush x:Key="AccentBlueText"           Color="#8DBDFF"/>
+    <SolidColorBrush x:Key="AccentLightBlueText"      Color="#8DBDFF"/>
+    <SolidColorBrush x:Key="AccentGreenText"          Color="#69D5A6"/>
+    <SolidColorBrush x:Key="AccentOrangeText"         Color="#F3C477"/>
     <SolidColorBrush x:Key="AccentPurpleText"         Color="#BA68C8"/>
-    <SolidColorBrush x:Key="AccentRedText"            Color="#FF6B6B"/>
+    <SolidColorBrush x:Key="AccentRedText"            Color="#FF9DA9"/>
 
     <!-- 强调色（实心按钮背景，前景白色，两套主题一致） -->
     <SolidColorBrush x:Key="AccentBlueButton"         Color="#0078D4"/>
@@ -59,9 +62,9 @@
 
     <!-- 录音悬浮窗（HUD）：悬浮于任意屏幕内容之上，深浅主题刻意保持一致的半透明深色 -->
     <SolidColorBrush x:Key="OverlayLoadingBackground"    Color="#CC666666"/>
-    <SolidColorBrush x:Key="OverlayPanelBackground"      Color="#88707070"/>
-    <SolidColorBrush x:Key="OverlayPanelInnerBackground" Color="#55252525"/>
-    <SolidColorBrush x:Key="OverlayText"                 Color="#F5F5F5"/>
+    <SolidColorBrush x:Key="OverlayPanelBackground"      Color="#171E29"/>
+    <SolidColorBrush x:Key="OverlayPanelInnerBackground" Color="#202A39"/>
+    <SolidColorBrush x:Key="OverlayText"                 Color="#F2F6FE"/>
 
     <!-- ========================================================== -->
     <!-- 隐式控件样式 — 同类控件自动应用，无需在每个控件上单独设置       -->
@@ -74,110 +77,6 @@
         <Setter Property="Background"     Value="Transparent"/>
         <Setter Property="BorderBrush"    Value="{StaticResource InputBorder}"/>
         <Setter Property="SelectionBrush" Value="#4D0078D4"/>
-    </Style>
-
-    <!-- ComboBox：自定义 ControlTemplate，彻底修复折叠态和展开态背景色 -->
-    <Style TargetType="ComboBox">
-        <Setter Property="Foreground"               Value="{StaticResource PrimaryText}"/>
-        <Setter Property="Background"               Value="#2C2C2C"/>
-        <Setter Property="BorderBrush"              Value="{StaticResource InputBorder}"/>
-        <Setter Property="BorderThickness"          Value="1"/>
-        <Setter Property="Padding"                  Value="6,2"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="MaxDropDownHeight"        Value="220"/>
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ComboBox">
-                    <Grid x:Name="root">
-                        <!-- 折叠态外观：暗色背景 + 边框 -->
-                        <Border x:Name="bd"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="2">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="18"/>
-                                </Grid.ColumnDefinitions>
-                                <!-- 已选中的内容 -->
-                                <ContentPresenter Grid.Column="0"
-                                                  Content="{TemplateBinding SelectionBoxItem}"
-                                                  ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
-                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                                  Margin="{TemplateBinding Padding}"
-                                                  IsHitTestVisible="False"
-                                                  SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
-                                <!-- 下拉箭头 -->
-                                <Path x:Name="arrow" Grid.Column="1"
-                                      Data="M 0 0 L 4 4 L 8 0 Z"
-                                      Fill="#909090"
-                                      HorizontalAlignment="Center"
-                                      VerticalAlignment="Center"
-                                      IsHitTestVisible="False"/>
-                                <!-- 透明 ToggleButton，覆盖全区域捕获点击 -->
-                                <ToggleButton Grid.ColumnSpan="2"
-                                              Focusable="False" ClickMode="Press"
-                                              IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
-                                    <ToggleButton.Template>
-                                        <ControlTemplate TargetType="ToggleButton">
-                                            <Border Background="Transparent"/>
-                                        </ControlTemplate>
-                                    </ToggleButton.Template>
-                                </ToggleButton>
-                            </Grid>
-                        </Border>
-                        <!-- 下拉弹出列表 -->
-                        <Popup x:Name="PART_Popup"
-                               AllowsTransparency="True"
-                               IsOpen="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
-                               Placement="Bottom"
-                               PopupAnimation="Slide">
-                            <Border Background="#2C2C2C"
-                                    BorderBrush="{StaticResource InputBorder}"
-                                    BorderThickness="1"
-                                    MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
-                                    MaxHeight="220">
-                                <ScrollViewer CanContentScroll="True">
-                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"
-                                                    SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
-                                </ScrollViewer>
-                            </Border>
-                        </Popup>
-                    </Grid>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bd" Property="BorderBrush" Value="#707070"/>
-                        </Trigger>
-                        <Trigger Property="IsDropDownOpen" Value="True">
-                            <Setter TargetName="bd" Property="BorderBrush" Value="#808080"/>
-                        </Trigger>
-                        <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="bd" Property="Opacity" Value="0.5"/>
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <!-- ComboBoxItem（下拉条目，含高亮触发器）-->
-    <Style TargetType="ComboBoxItem">
-        <Setter Property="Foreground"  Value="{StaticResource PrimaryText}"/>
-        <Setter Property="Background"  Value="Transparent"/>
-        <Setter Property="Padding"     Value="6,4"/>
-        <Style.Triggers>
-            <Trigger Property="IsHighlighted" Value="True">
-                <Setter Property="Background" Value="{StaticResource MenuItemSelectedBackground}"/>
-                <Setter Property="Foreground" Value="#FFFFFF"/>
-            </Trigger>
-        </Style.Triggers>
-    </Style>
-
-    <!-- CheckBox -->
-    <Style TargetType="CheckBox">
-        <Setter Property="Foreground" Value="{StaticResource SecondaryText}"/>
     </Style>
 
 </ResourceDictionary>

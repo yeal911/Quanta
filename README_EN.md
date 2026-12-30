@@ -109,7 +109,7 @@ Type any math expression:
 
 ```
 2+2*3         → 8
-(100-32)/1.8  → 37.778
+(100-32)/1.8  → 37.7777777777778
 2^10          → 1024
 15%4          → 3
 -5+2          → -3
@@ -135,13 +135,13 @@ Precedence: `^` (power) > `* / %` > `+ -`; exponentiation is right-associative (
 Format: `value source_unit to target_unit`
 
 ```
-100 km to miles    → 62.137 miles
-100 c to f         → 212 °F
-30 f to c          → -1.111 °C
-1 kg to lbs        → 2.205 lbs
-500 g to oz        → 17.637 oz
-1 gallon to l      → 3.785 l
-1 acre to m2       → 4046.856 m²
+100 km to miles    → 62.14 miles
+100 c to f         → 212 f
+30 f to c          → -1.11 c
+1 kg to lbs        → 2.2 lbs
+500 g to oz        → 17.64 oz
+1 gallon to l      → 3.79 l
+1 acre to m2       → 4046.86 m2
 ```
 
 Supported categories: length, weight, temperature, area, volume
@@ -163,10 +163,10 @@ Supports 40+ currencies. Rates cached locally (configurable duration, default 1 
 Supports HEX, RGB, HSL — auto-converts between all formats with a live color preview:
 
 ```
-#E67E22            → rgb(230,126,34)  hsl(28,79%,52%)
-rgb(230,126,34)    → #E67E22  hsl(28,79%,52%)
-hsl(28,79%,52%)    → #E67E22  rgb(230,126,34)
-255,165,0          → #FFA500  hsl(38,100%,50%)
+#E67E22            → rgb(230,126,34)  hsl(28,80%,52%)
+rgb(230,126,34)    → #E67E22  hsl(28,80%,52%)
+hsl(28,79%,52%)    → #E57E24  rgb(229,126,36)
+255,165,0          → #FFA500  hsl(39,100%,50%)
 ```
 
 ### Text Tools
@@ -199,10 +199,10 @@ Prefix `>` to run a PowerShell command directly:
 
 ### QR Code Generation
 
-Type text longer than the threshold (default 20 characters) to auto-generate a QR code copied to clipboard:
+Use `qr text` to preview a QR code. Unmatched text over the threshold (default 20 characters) also previews a code. Enter copies a larger image.
 
 ```
-https://github.com/yeal911/Quanta   → QR code auto-generated
+qr https://github.com/yeal911/Quanta
 ```
 
 ---
@@ -216,7 +216,7 @@ Type `record` to open the recording panel:
 - **Bitrate**: 32 / 64 / 96 / 128 / 160 kbps
 - **Channels**: Mono / Stereo
 - **Controls**: Start → Pause / Resume → Stop; output saved to configured directory
-- **Right-click parameters** to switch any parameter at any time
+- Choose options from the dropdowns before starting. On exit, continue recording or save before closing.
 
 ---
 
@@ -227,14 +227,22 @@ Type `clip` or `clip keyword` to search clipboard history:
 - Automatically records copied text, stores up to 50 entries
 - Keyword filtering, shows the 20 most recent matches
 - Click any result to copy it back to the clipboard
-- History is persisted across restarts
+- Session only by default. Settings can pause, clear legacy files, set retention or enable Windows account encryption. Enter copies, Shift+Enter requests paste into the original control, Del removes an item.
 
 ---
 
+## Launcher actions
+
+- Type the complete built-in power or emptybin keyword and confirm. Shutdown and restart have a cancellable 10-second countdown. Custom scripts and PowerShell remain executable as entered.
+- Ctrl+, opens settings. Ctrl+E expands long input. Tab targets the selected parameterized command. Esc restores the query. Use a space for URL parameters. Preview expands a sample without launching a process. Save drafts with Ctrl+S.
+- Enter switches windows. Shift+Enter requests a new instance. For conversions, Enter copies a number and Shift+Enter includes the unit. Gallons use US liquid units.
+- Start menu shortcuts are cached for 120 seconds. File search defaults to Desktop and Downloads, up to 300 files per folder, cached for 10 seconds. General settings include pinyin initials, reduced motion and following Windows appearance.
+- Clipboard entries over 65,536 UTF-16 code units are ignored. The previous plaintext file is left untouched until Clear History. Explicit paste uses WM_PASTE only on the original focused control. If unsupported, paste manually.
+
 ## UI & Experience
 
-- **Light / Dark Theme** - Switch in settings, saved automatically
-- **Multilingual** - Chinese / English / Español, takes effect immediately
+- **Light / Dark / System** - Switch in settings, saved automatically
+- **Multilingual** - 11 languages, takes effect immediately
 - **System Tray** - Stays in the tray, right-click for quick actions
 - **Start with Windows** - Enable in settings
 - **Toast Notifications** - Instant feedback on success / failure
@@ -300,8 +308,8 @@ Open settings (`setting` or right-click tray icon) → **Commands** tab:
 | Setting | Description |
 |---------|-------------|
 | Hotkey | Global hotkey (default `Alt+R`) |
-| Theme | Light / Dark |
-| Language | Chinese / English / Español |
+| Theme | Light / Dark / System |
+| Language | 11 languages |
 | Start with Windows | Auto-run on startup |
 | Max results | Limit number of search results |
 | QR code threshold | Character count to trigger QR code generation |

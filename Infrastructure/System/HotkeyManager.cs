@@ -60,6 +60,10 @@ public class HotkeyManager : IHotkeyManager
     /// 标记对象是否已被释放
     /// </summary>
     private bool _isRegistered, _disposed;
+    private int _activeId = HOTKEY_ID;
+    private (uint Modifiers, uint Key) _activeKey;
+    internal Func<IntPtr, int, uint, uint, bool> Register { get; init; } = RegisterHotKey;
+    internal Func<IntPtr, int, bool> Release { get; init; } = UnregisterHotKey;
 
     /// <summary>
     /// 当注册的全局热键被按下时触发的事件
@@ -81,57 +85,38 @@ public class HotkeyManager : IHotkeyManager
     }
 
     /// <summary>
-    /// 注册或重新注册全局热键。如果之前已注册热键，会先注销再重新注册。
+    /// 注册或重新注册全局热键。先保留旧绑定，直到新组合注册和保存都成功。
     /// </summary>
     /// <param name="config">热键配置信息，包含修饰键和按键设置</param>
     /// <returns>如果热键注册成功返回 true，否则返回 false</returns>
-    private bool RegisterHotkey(HotkeyConfig config)
-    {
-        if (_isRegistered)
-        {
-            UnregisterHotKey(_windowHandle, HOTKEY_ID);
-            _isRegistered = false;
-        }
+    private bool RegisterHotkey(HotkeyConfig config) => TryChange(config, () => true);
 
-        // 快捷键已被清空（双击清除）：无需注册，直接视为成功
-        if (string.IsNullOrEmpty(config.Modifier) && string.IsNullOrEmpty(config.Key))
+    public bool TryChange(HotkeyConfig config, Func<bool> persist)
+    {
+        bool clear = string.IsNullOrEmpty(config.Modifier) && string.IsNullOrEmpty(config.Key);
+        uint modifiers = 0, key = 0;
+        if (!clear && (!TryParseModifiers(config.Modifier, out modifiers) || !TryParseVirtualKey(config.Key, out key)))
+            return false;
+        if (_isRegistered && _activeKey == (modifiers, key)) return persist();
+        int next = _activeId == HOTKEY_ID ? HOTKEY_ID + 1 : HOTKEY_ID;
+        if (!clear && !Register(_windowHandle, next, modifiers | 0x4000, key)) return false; // MOD_NOREPEAT
+        bool committed = false;
+        try
         {
-            Logger.Debug("[Hotkey] No hotkey configured, skipping registration");
+            committed = persist();
+            if (!committed) return false;
+            if (_isRegistered) Release(_windowHandle, _activeId);
+            _activeId = next;
+            _activeKey = (modifiers, key);
+            _isRegistered = !clear;
             return true;
         }
-
-        // 修饰键支持多键组合（如 "Ctrl+Shift"），按位组合 MOD_* 标志；
-        // 无法识别的组合不再静默回退，返回 false 由调用方给出提示
-        if (!TryParseModifiers(config.Modifier, out uint modifiers))
+        finally
         {
-            Logger.Debug($"[Hotkey] Unrecognized modifier: {config.Modifier}");
-            return false;
+            if (!committed && !clear) Release(_windowHandle, next);
         }
-
-        if (!TryParseVirtualKey(config.Key, out uint vk))
-        {
-            Logger.Debug($"[Hotkey] Unrecognized key: {config.Key}");
-            return false;
-        }
-
-        Logger.Debug($"[Hotkey] Registering: Modifier={config.Modifier}({modifiers}), Key={config.Key}({vk})");
-
-        _isRegistered = RegisterHotKey(_windowHandle, HOTKEY_ID, modifiers, vk);
-
-        if (!_isRegistered)
-        {
-            Logger.Debug($"[Hotkey] Failed to register hotkey!");
-        }
-
-        return _isRegistered;
     }
 
-    /// <summary>
-    /// 判断按键名称是否为可注册的虚拟键码。
-    /// 供设置界面在录制阶段校验，避免保存无法注册的组合。
-    /// </summary>
-    /// <param name="key">按键名称字符串，例如 "F1"、"P" 等</param>
-    /// <returns>能解析为虚拟键码返回 true，否则 false</returns>
     public static bool IsSupportedKey(string? key) => TryParseVirtualKey(key, out _);
 
     /// <summary>
@@ -242,7 +227,7 @@ public class HotkeyManager : IHotkeyManager
     /// <returns>始终返回 IntPtr.Zero</returns>
     private IntPtr HwndHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == WM_HOTKEY && wParam.ToInt32() == HOTKEY_ID)
+        if (msg == WM_HOTKEY && _isRegistered && wParam.ToInt32() == _activeId)
         {
             Logger.Log("[Hotkey] Hotkey pressed!");
             HotkeyPressed?.Invoke(this, EventArgs.Empty);
@@ -266,7 +251,7 @@ public class HotkeyManager : IHotkeyManager
     {
         if (!_disposed)
         {
-            if (_isRegistered) UnregisterHotKey(_windowHandle, HOTKEY_ID);
+            if (_isRegistered) Release(_windowHandle, _activeId);
             _source?.RemoveHook(HwndHook);
             _disposed = true;
         }

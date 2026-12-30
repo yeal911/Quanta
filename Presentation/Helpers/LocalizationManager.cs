@@ -181,12 +181,10 @@ public sealed class LocalizationManager : Quanta.Core.Interfaces.ILocalizationSe
             if (_translations.ContainsKey(value))
             {
                 var changed = !string.Equals(_currentLanguage, value, System.StringComparison.Ordinal);
-                _currentLanguage = value;
-                // 将语言设置保存到配置文件
-                var config = ConfigLoader.Load();
-                if (config.AppSettings == null) config.AppSettings = new AppSettings();
+                var config = ConfigLoader.Draft();
                 config.AppSettings.Language = value;
-                ConfigLoader.Save(config);
+                if (!ConfigLoader.TrySave(config)) return;
+                _currentLanguage = value;
 
                 // 语言实际变化时通知订阅者（窗口/托盘菜单等）即时刷新
                 if (changed)

@@ -109,7 +109,7 @@ Geben Sie direkt mathematische Ausdrücke ein:
 
 ```
 2+2*3         → 8
-(100-32)/1.8  → 37.778
+(100-32)/1.8  → 37.7777777777778
 2^10          → 1024
 15%4          → 3
 -5+2          → -3
@@ -126,13 +126,13 @@ Priorität: `^` (Potenz) > `* / %` > `+ -`; Potenzen sind rechtsassoziativ (z. B
 Format: `Wert QuellEinheit to ZielEinheit`
 
 ```
-100 km to miles    → 62.137 miles
-100 c to f         → 212 °F
-30 f to c          → -1.111 °C
-1 kg to lbs        → 2.205 lbs
-500 g to oz        → 17.637 oz
-1 gallon to l      → 3.785 l
-1 acre to m2       → 4046.856 m²
+100 km to miles    → 62.14 miles
+100 c to f         → 212 f
+30 f to c          → -1.11 c
+1 kg to lbs        → 2.2 lbs
+500 g to oz        → 17.64 oz
+1 gallon to l      → 3.79 l
+1 acre to m2       → 4046.86 m2
 ```
 
 Unterstützte Kategorien: Länge, Gewicht, Temperatur, Fläche, Volumen
@@ -154,10 +154,10 @@ Unterstützung für über 40 Währungen. Wechselkursdaten lokal zwischengespeich
 HEX, RGB, HSL Konvertierung unterstützt:
 
 ```
-#E67E22            → rgb(230,126,34)  hsl(28,79%,52%)
-rgb(230,126,34)    → #E67E22  hsl(28,79%,52%)
-hsl(28,79,52%)     → #E67E22  rgb(230,126,34)
-255,165,0          → #FFA500  hsl(38,100%,50%)
+#E67E22            → rgb(230,126,34)  hsl(28,80%,52%)
+rgb(230,126,34)    → #E67E22  hsl(28,80%,52%)
+hsl(28,79%,52%)     → #E57E24  rgb(229,126,36)
+255,165,0          → #FFA500  hsl(39,100%,50%)
 ```
 
 ### Textwerkzeuge
@@ -190,10 +190,10 @@ Präfix `>` für direkte PowerShell-Befehlsausführung:
 
 ### QR-Code-Generierung
 
-Wenn die Zeichenanzahl den Schwellenwert überschreitet (standardmäßig 20), wird automatisch ein QR-Code generiert und in die Zwischenablage kopiert:
+Mit `qr Text` erscheint eine Vorschau. Enter kopiert das Bild.
 
 ```
-https://github.com/yeal911/Quanta   → Automatische QR-Code-Generierung
+qr https://github.com/yeal911/Quanta
 ```
 
 ---
@@ -207,7 +207,7 @@ Geben Sie `record` ein, um das Aufnahmepanel anzuzeigen:
 - **Bitrate**: 32 / 64 / 96 / 128 / 160 kbps
 - **Kanäle**: Mono / Stereo
 - **Bedienung**: Start → Pause/Fortsetzen → Stopp, im angegebenen Verzeichnis gespeichert
-- **Rechtsklick auf Parameter** zum Umschalten
+- Optionen vor der Aufnahme in den Auswahllisten einstellen.
 
 ---
 
@@ -218,7 +218,7 @@ Geben Sie `clip` oder `clip Schlüsselwort` ein, um den Zwischenablageverlauf zu
 - Automatische Aufzeichnung von kopiertem Text (maximal 50 Einträge)
 - Schlüsselwortfilterung unterstützt, zeigt die neuesten 20 an
 - Klicken auf ein Ergebnis kopiert in die Zwischenablage
-- Daten dauerhaft gespeichert
+- Standardmäßig nur für diese Sitzung. In den Einstellungen kann der Verlauf pausiert, gelöscht oder verschlüsselt gespeichert werden. Enter kopiert, Shift+Enter fügt am ursprünglichen Ziel ein, Del löscht einen Eintrag.
 
 ---
 
@@ -291,7 +291,7 @@ In den Einstellungen (`setting` Befehl oder Rechtsklick auf Taskleiste), Tab "Be
 | Einstellung | Beschreibung |
 |-------------|--------------|
 | Tastenkombination | Globale Tastenkombination anpassen (Standard `Alt+R`) |
-| Thema | Light / Dark |
+| Thema | Light / Dark / System |
 | Sprache | 中文 / English / Español / 日本語 / 한국어 / Français / Deutsch / Português / Русский / Italiano / العربية |
 | Autostart | Beim Windows-Start ausführen |
 | Anzeige Max | Ergebnislimit |

@@ -49,7 +49,9 @@
 | `Esc` | Exit parameter mode / hide window |
 | `↑` / `↓` | Move selection up / down |
 | `Ctrl+1~9` | Instantly execute the Nth result |
-| `Backspace` | Return to normal search from parameter mode |
+| `Backspace` | Return to search when the parameter is empty |
+| `Ctrl+,` | Open settings |
+| `Ctrl+E` | Expand or collapse long input |
 
 ### Fuzzy Search
 
@@ -59,20 +61,20 @@ No need for exact spelling — Quanta supports prefix fuzzy matching:
 - Type `ps` → matches `powershell`
 - Type `tk` → matches `taskmgr` (Task Manager)
 
-Search covers command keywords, names, and descriptions. Results are scored and grouped by category.
+Search matches keywords, aliases, names and descriptions. Exact keywords come first. Pins and usage also affect ranking.
 
 ### Parameter Mode
 
 For commands that accept a `{param}` placeholder (e.g., Google Search, Ping):
 
 1. Find the target command (e.g., `g`)
-2. Press `Tab` to enter parameter mode — the input box shows `g >`
+2. Highlight the command and press `Tab` to lock it. Press `Esc` to restore the query.
 3. Type your parameter (e.g., `rust programming`)
 4. Press `Enter` — the parameter is substituted and the action runs
 
 ### Ctrl+Number Quick Execute
 
-Each result shows an index number 1–9. Press `Ctrl+1` to run the first result directly, without moving the cursor.
+Shortcuts follow the first nine visible rows and are disabled in parameter mode.
 
 ---
 
@@ -106,7 +108,7 @@ All built-in commands support fuzzy matching.
 | `services` | Services |
 | `regedit` | Registry Editor |
 | `control` | Control Panel |
-| `emptybin` | Empty Recycle Bin (immediate, no confirmation) |
+| `emptybin` | Empty the Recycle Bin after typing the full keyword and confirming |
 
 ### Network Diagnostics
 
@@ -122,10 +124,10 @@ All built-in commands support fuzzy matching.
 
 | Keyword | Description |
 |---------|-------------|
-| `lock` | Lock screen immediately |
-| `shutdown` | Shutdown in 10 seconds (cancel with `shutdown /a` in the opened window) |
-| `restart` | Restart in 10 seconds |
-| `sleep` | Enter sleep mode |
+| `lock` | Lock screen after full keyword and confirmation |
+| `shutdown` | Shut down after full keyword and confirmation (cancel within 10 seconds in Quanta) |
+| `restart` | Restart after full keyword and confirmation (cancel within 10 seconds in Quanta) |
+| `sleep` | Sleep after full keyword and confirmation |
 
 ### Special Features
 
@@ -158,7 +160,7 @@ Type any math expression:
 | Input | Result |
 |-------|--------|
 | `2+2*3` | `8` |
-| `(100-32)/1.8` | `37.778` |
+| `(100-32)/1.8` | `37.7777777777778` |
 | `2^10` | `1024` |
 | `15%4` | `3` |
 | `3.14*5*5` | `78.5` |
@@ -189,7 +191,7 @@ Format: `value source_unit to target_unit`
 
 | Input | Result |
 |-------|--------|
-| `100 km to miles` | `62.137 miles` |
+| `100 km to miles` | `62.14 miles` |
 | `5 ft to cm` | `152.4 cm` |
 | `1 inch to mm` | `25.4 mm` |
 
@@ -197,22 +199,22 @@ Format: `value source_unit to target_unit`
 
 | Input | Result |
 |-------|--------|
-| `1 kg to lbs` | `2.205 lbs` |
-| `500 g to oz` | `17.637 oz` |
+| `1 kg to lbs` | `2.2 lbs` |
+| `500 g to oz` | `17.64 oz` |
 
 **Temperature**
 
 | Input | Result |
 |-------|--------|
-| `100 c to f` | `212 °F` |
-| `30 f to c` | `-1.111 °C` |
+| `100 c to f` | `212 f` |
+| `30 f to c` | `-1.11 c` |
 
 **Area / Volume**
 
 | Input | Result |
 |-------|--------|
-| `1 acre to m2` | `4046.856 m²` |
-| `1 gallon to l` | `3.785 l` |
+| `1 acre to m2` | `4046.86 m2` |
+| `1 gallon to l` | `3.79 l` |
 
 ### Currency Conversion
 
@@ -234,10 +236,10 @@ Supports HEX, RGB, and HSL — auto-converts between all three formats with a li
 
 | Input | Output |
 |-------|--------|
-| `#E67E22` | `rgb(230,126,34)  hsl(28,79%,52%)` |
-| `rgb(230,126,34)` | `#E67E22  hsl(28,79%,52%)` |
-| `hsl(28,79%,52%)` | `#E67E22  rgb(230,126,34)` |
-| `255,165,0` | `#FFA500  hsl(38,100%,50%)` |
+| `#E67E22` | `rgb(230,126,34)  hsl(28,80%,52%)` |
+| `rgb(230,126,34)` | `#E67E22  hsl(28,80%,52%)` |
+| `hsl(28,79%,52%)` | `#E57E24  rgb(229,126,36)` |
+| `255,165,0` | `#FFA500  hsl(39,100%,50%)` |
 
 Press `Enter` to copy the HEX value to the clipboard.
 
@@ -276,17 +278,17 @@ Prefix `>` to run any PowerShell command directly:
 
 ### QR Code Generation
 
-Type text longer than the threshold (default: 20 characters, adjustable in settings) to auto-generate a QR code image and copy it to the clipboard. A toast notification confirms the copy.
+Use `qr text` to preview a QR code. Unmatched text over the threshold (default 20 characters) also previews a code. Enter copies a larger image.
 
 ```
-https://github.com/yeal911/Quanta   →  QR code auto-generated and copied
+qr https://github.com/yeal911/Quanta
 ```
 
 ---
 
 ## Recording
 
-Type `record` to open the recording panel (displayed as a floating bar at the top of the screen).
+Type `record` to choose recording options. The overlay appears when recording starts.
 
 ### Recording Parameters
 
@@ -304,17 +306,17 @@ Type `record` to open the recording panel (displayed as a floating bar at the to
 1. Click **Start** to begin recording — the panel shows elapsed time
 2. Click **Pause** to pause, click **Resume** to continue
 3. Click **Stop** to end — the file saves automatically to the configured output directory
-4. **Right-click any parameter** (Source, Format, Bitrate, Channels) to change that parameter at any time, even during recording
+4. Choose options from the dropdowns before starting. On exit, continue recording or save before closing.
 
 ### Output Files
 
-The save directory is configured in Settings → Recording → Output Path. File names follow the pattern `Recording_YYYYMMDD_HHmmss.m4a` (or `.mp3`).
+The save directory is configured in Settings → Recording → Output Path. File names follow the pattern `record_YYYYMMDD_HHmmss.m4a` (or `.mp3`).
 
 ---
 
 ## Clipboard History
 
-Quanta silently monitors and records all text you copy to the clipboard.
+Clipboard monitoring can be paused under General.
 
 ### How to Use
 
@@ -325,7 +327,7 @@ Quanta silently monitors and records all text you copy to the clipboard.
 ### Notes
 
 - Stores up to 50 entries; oldest entries are removed when the limit is reached
-- History persists across restarts (saved locally)
+- Session only by default. Settings can pause, clear legacy files, set retention or enable Windows account encryption. Enter copies, Shift+Enter requests paste into the original control, Del removes an item.
 - Only plain text is recorded — images and files are not captured
 
 ---
@@ -373,11 +375,11 @@ Open via: search box → `setting`, or right-click tray icon → Settings.
 | Setting | Description |
 |---------|-------------|
 | Hotkey | Global hotkey (default `Alt+R`) — double-click the input field, then press your desired key combination |
-| Theme | Light / Dark |
-| Language | Chinese / English / Español — takes effect immediately |
+| Theme | Light / Dark / System |
+| Language | 11 languages, takes effect immediately |
 | Start with Windows | Auto-run Quanta on system startup |
 | Max results | Maximum number of search results to display |
-| QR code threshold | Character count that triggers QR code generation (default: 20) |
+| QR code threshold | Preview unmatched text over the threshold (default 20) |
 
 ### Exchange Rate
 
@@ -407,7 +409,7 @@ A: Another application may be using Alt+R. Open Settings and change the hotkey t
 A: Go to Settings → Exchange Rate panel, enter your free API Key from exchangerate-api.com, and save.
 
 **Q: Where are my recordings saved?**
-A: By default, in your Documents folder. You can change this in Settings → Recording → Output Path.
+A: On your desktop if no folder is set. You can change this in Settings → Recording → Output Path.
 
 **Q: How do I cancel a scheduled shutdown?**
 A: After running the `shutdown` command, a PowerShell window opens with a 10-second countdown. Run `shutdown /a` in that window before the countdown ends to cancel.

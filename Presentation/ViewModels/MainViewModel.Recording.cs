@@ -1,7 +1,7 @@
 // ============================================================================
 // 文件名：MainViewModel.Recording.cs
 // 文件用途：主窗口视图模型的录音业务分部类：录音启动前置校验、配置持久化、
-//          录音启停、录音配置芯片的右键循环切换、退出/关闭校验。
+//          录音启停、退出/关闭校验。
 //          录音状态机与 NAudio 设备异常重试位于 RecordingService（领域层），
 //          本分部只承载 UI 侧的业务编排；悬浮窗接线留在视图层。
 // ============================================================================
@@ -53,6 +53,11 @@ public partial class MainViewModel
         var recordData = result.RecordData;
         if (recordData == null) return null;
 
+        if (recordData.FilePrefix.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            ToastService.Instance.ShowWarning(LocalizationService.Get("RecordSaveFailed"));
+            return null;
+        }
         var outputPath = recordData.OutputFileName;
         var outputDir = Path.GetDirectoryName(outputPath) ?? "";
 
@@ -91,93 +96,4 @@ public partial class MainViewModel
         ToastService.Instance.ShowError(LocalizationService.Get("RecordError") + ": " + ex.Message);
     }
 
-    /// <summary>
-    /// 校验当前是否允许退出/关闭窗口：录音进行中时提示并返回 false。
-    /// </summary>
-    public bool ConfirmCanExit()
-    {
-        if (IsRecordingActive)
-        {
-            ToastService.Instance.ShowWarning(LocalizationService.Get("RecordAlreadyRecording"));
-            return false;
-        }
-        return true;
-    }
-
-    /// <summary>
-    /// 循环切换录音配置芯片的取值并持久化（右键切换）。
-    /// </summary>
-    /// <param name="result">录音命令搜索结果</param>
-    /// <param name="field">配置字段名：Source / Format / Bitrate / Channels</param>
-    public void CycleRecordOption(SearchResult result, string field)
-    {
-        var recordData = result.RecordData;
-        if (recordData == null) return;
-
-        switch (field)
-        {
-            case "Source":
-                CycleOption(new[] { "Mic", "Speaker", "Mic&Speaker" }, recordData.Source, val =>
-                {
-                    recordData.Source = val;
-                    SaveRecordingSettingField("Source", val);
-                });
-                break;
-
-            case "Format":
-                CycleOption(new[] { "m4a", "mp3" }, recordData.Format, val =>
-                {
-                    recordData.Format = val;
-                    SaveRecordingSettingField("Format", val);
-                });
-                break;
-
-            case "Bitrate":
-                CycleOption(new[] { "64", "96", "128", "160" }, recordData.Bitrate.ToString(), val =>
-                {
-                    recordData.Bitrate = int.Parse(val);
-                    SaveRecordingSettingField("Bitrate", val);
-                });
-                break;
-
-            case "Channels":
-                CycleOption(new[] { "1", "2" }, recordData.Channels.ToString(), val =>
-                {
-                    recordData.Channels = int.Parse(val);
-                    SaveRecordingSettingField("Channels", val);
-                });
-                break;
-        }
-    }
-
-    /// <summary>
-    /// 在选项数组中循环切换到下一个取值。
-    /// </summary>
-    /// <param name="options">可选值数组</param>
-    /// <param name="currentValue">当前值</param>
-    /// <param name="onChange">取值变更回调</param>
-    private static void CycleOption(string[] options, string currentValue, Action<string> onChange)
-    {
-        int currentIndex = Array.IndexOf(options, currentValue);
-        int nextIndex = (currentIndex + 1) % options.Length;
-        onChange(options[nextIndex]);
-    }
-
-    /// <summary>
-    /// 将单个录音配置字段保存到 AppConfig。
-    /// </summary>
-    /// <param name="field">配置字段名</param>
-    /// <param name="value">新值</param>
-    private void SaveRecordingSettingField(string field, string value)
-    {
-        var config = _configLoader.Load();
-        switch (field)
-        {
-            case "Source": config.RecordingSettings.Source = value; break;
-            case "Format": config.RecordingSettings.Format = value; break;
-            case "Bitrate": config.RecordingSettings.Bitrate = int.TryParse(value, out int br) ? br : 128; break;
-            case "Channels": config.RecordingSettings.Channels = int.TryParse(value, out int ch) ? ch : 1; break;
-        }
-        _configLoader.Save(config);
-    }
 }

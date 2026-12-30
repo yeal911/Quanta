@@ -29,7 +29,8 @@ public partial class CommandSettingsWindow
         if (obj is not CommandConfig cmd) return false;
         if (string.IsNullOrWhiteSpace(_commandSearchText)) return true;
         var q = _commandSearchText;
-        return cmd.Keyword.Contains(q, StringComparison.OrdinalIgnoreCase)
+        return cmd.Aliases.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || cmd.Keyword.Contains(q, StringComparison.OrdinalIgnoreCase)
             || cmd.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
             || cmd.Type.Contains(q, StringComparison.OrdinalIgnoreCase)
             || cmd.Path.Contains(q, StringComparison.OrdinalIgnoreCase);
@@ -45,50 +46,27 @@ public partial class CommandSettingsWindow
             cmd.Index = e.Row.GetIndex() + 1;
     }
 
-    /// <summary>
-    /// DataGrid 选中单元格变更事件处理，更新选中命令的修改时间。
-    /// </summary>
-    private void CommandsGrid_SelectedCellsChanged(object sender, SelectedCellsChangedEventArgs e)
+    private readonly Stack<(CommandConfig Command, int Index)> _deleted = new();
+    private List<CommandConfig> _original = [];
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
-        if (CommandsGrid.SelectedItem is CommandConfig selected)
-            selected.ModifiedAt = DateTime.Now;
+        if (!CommitGrid() || (CommandDraft.HasChanges(_original, Commands) &&
+            !ActionDialog.Show(this, Title, LocalizationService.Get("Unsaved"), LocalizationService.Get("Discard"), "Cancel")))
+            e.Cancel = true;
+        base.OnClosing(e);
     }
 
-    /// <summary>DataGrid 双击事件处理，预留行编辑行为扩展。</summary>
-    private void CommandsGrid_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        // Ensure the row is selected when double-clicking
-        if (CommandsGrid.SelectedItem != null)
-        {
-            // Can add edit behavior here if needed
-        }
-    }
+    private bool CommitGrid() =>
+        CommandsGrid.CommitEdit(DataGridEditingUnit.Cell, true) && CommandsGrid.CommitEdit(DataGridEditingUnit.Row, true);
 
-    /// <summary>
-    /// 从配置文件加载应用配置，填充命令列表和快捷键显示。
-    /// 命令按修改时间倒序排列。
-    /// </summary>
     private void LoadConfig()
     {
         Logger.Debug("Loading config...");
         _config = ConfigLoader.Load();
 
-        if (_config?.Commands != null)
-        {
-            Commands = new ObservableCollection<CommandConfig>(
-                _config.Commands.OrderByDescending(c => c.ModifiedAt));
-            Logger.Debug($"Loaded {Commands.Count} commands into ObservableCollection");
-            if (Commands.Count > 0)
-            {
-                var commandList = string.Join(", ", Commands.Select(c => $"{c.Keyword}({c.Name})"));
-                Logger.Debug($"Commands in UI: {commandList}");
-            }
-        }
-        else
-        {
-            Logger.Debug("No commands found in config");
-            Commands = new ObservableCollection<CommandConfig>();
-        }
+        _original = _config.Commands.OrderByDescending(c => c.ModifiedAt).Select(c => c.Copy()).ToList();
+        Commands = new ObservableCollection<CommandConfig>(_original.Select(c => c.Copy()));
 
         if (_config?.Hotkey != null)
         {
@@ -129,8 +107,10 @@ public partial class CommandSettingsWindow
             RunHidden = false,
             ModifiedAt = DateTime.Now
         };
+        if (!CommitGrid()) return;
+        CommandSearchBox.Clear();
         Commands.Insert(0, cmd);
-        CommandsGrid.SelectedIndex = 0;
+        CommandsGrid.SelectedItem = cmd;
         CommandsGrid.ScrollIntoView(cmd);
 
         CommandsGrid.Dispatcher.BeginInvoke(
@@ -141,7 +121,7 @@ public partial class CommandSettingsWindow
             CommandsGrid.BeginEdit();
         });
 
-        ToastService.Instance.ShowSuccess(LocalizationService.Get("Added"));
+
     }
 
     /// <summary>
@@ -149,42 +129,48 @@ public partial class CommandSettingsWindow
     /// </summary>
     private void DeleteCommand_Click(object sender, RoutedEventArgs e)
     {
-        if (CommandsGrid?.SelectedItem is CommandConfig selected)
+        if (CommitGrid() && CommandsGrid.SelectedItem is CommandConfig selected)
         {
+            _deleted.Push((selected, Commands.IndexOf(selected)));
             Commands.Remove(selected);
-            SaveCommandsToConfigAndRefresh();
-            ToastService.Instance.ShowSuccess(LocalizationService.Get("Deleted"));
+            UndoButton.IsEnabled = true;
         }
     }
 
-    /// <summary>
-    /// 保存命令按钮点击事件处理。
-    /// 将当前命令列表写入配置文件，不关闭设置窗口。
-    /// </summary>
+    private void UndoCommand_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CommitGrid() || !_deleted.TryPop(out var entry)) return;
+        Commands.Insert(Math.Min(entry.Index, Commands.Count), entry.Command);
+        CommandsGrid.SelectedItem = entry.Command;
+        UndoButton.IsEnabled = _deleted.Count != 0;
+    }
+
     private void SaveCommand_Click(object sender, RoutedEventArgs e)
     {
-        SaveCommandsToConfigAndRefresh();
+        if (!CommitGrid()) return;
+        var next = CommandDraft.Prepare(_original, Commands, DateTime.Now);
+        if (next == null)
+        {
+            ToastService.Instance.ShowWarning(LocalizationService.Get("InvalidCommand"), 4);
+            return;
+        }
+        var config = ConfigLoader.Draft();
+        config.Commands = next;
+        if (!ConfigLoader.TrySave(config)) return;
+        _original = next.Select(c => c.Copy()).ToList();
+        Commands.Clear();
+        foreach (var cmd in _original) Commands.Add(cmd.Copy());
+        _deleted.Clear();
+        UndoButton.IsEnabled = false;
         ShowAutoSaveToast();
     }
 
-
-    /// <summary>
-    /// 持久化命令并刷新搜索引擎内存缓存，确保主窗口即时可搜索。
-    /// </summary>
-    private void SaveCommandsToConfigAndRefresh()
+    private void More_Click(object sender, RoutedEventArgs e)
     {
-        var config = ConfigLoader.Load();
-        config.Commands = Commands.Where(c => !c.IsBuiltIn).ToList();
-        ConfigLoader.Save(config);
-        _searchEngine?.ReloadCommands();
+        MoreButton.ContextMenu.PlacementTarget = MoreButton;
+        MoreButton.ContextMenu.IsOpen = true;
     }
 
-    // ── 导入/导出 ─────────────────────────────────────────────────────
-
-    /// <summary>
-    /// 导出命令按钮点击事件处理。
-    /// 打开文件保存对话框，将当前命令列表导出为 JSON 文件。
-    /// </summary>
     private async void ExportCommands_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new Microsoft.Win32.SaveFileDialog
@@ -196,7 +182,7 @@ public partial class CommandSettingsWindow
 
         if (dialog.ShowDialog() == true)
         {
-            var userCommands = Commands.Where(c => !c.IsBuiltIn).ToList();
+            var userCommands = Commands.ToList();
             var success = await CommandService.ExportCommandsAsync(dialog.FileName, userCommands);
             if (success)
                 ToastService.Instance.ShowSuccess(LocalizationService.Get("ExportSuccess"));
@@ -241,62 +227,26 @@ public partial class CommandSettingsWindow
                 }
                 else
                 {
+                    cmd.Id = Guid.NewGuid().ToString();
+                    cmd.IsBuiltIn = false;
                     Commands.Insert(0, cmd);
                     existingKeywords.Add(cmd.Keyword.Trim());
                     added++;
                 }
             }
 
-            SaveCommandsToConfigAndRefresh();
+
             ToastService.Instance.ShowSuccess(LocalizationService.Get("ImportResult", added, skipped));
         }
     }
 
     // ── 测试 ──────────────────────────────────────────────────────────
 
-    /// <summary>
-    /// 测试命令按钮点击事件处理。
-    /// 获取当前选中的命令，调用搜索引擎执行，并以 Toast 通知显示执行结果。
-    /// </summary>
-    private async void TestCommand_Click(object sender, RoutedEventArgs e)
+    private void TestCommand_Click(object sender, RoutedEventArgs e)
     {
-        if (CommandsGrid.SelectedItem is not CommandConfig cmd)
-        {
-            ToastService.Instance.ShowWarning("请先选中要测试的命令");
-            return;
-        }
-
-        if (_searchEngine == null)
-        {
-            ToastService.Instance.ShowWarning("测试功能不可用");
-            return;
-        }
-
-        var result = new SearchResult
-        {
-            Id = $"cmd:{cmd.Keyword}",
-            Title = cmd.Keyword,
-            Type = SearchResultType.CustomCommand,
-            CommandConfig = cmd,
-            Path = cmd.Path
-        };
-
-        TestButton.IsEnabled = false;
-        try
-        {
-            bool success = await _searchEngine.ExecuteCustomCommandAsync(result, "");
-            if (success)
-                ToastService.Instance.ShowSuccess(LocalizationService.Get("TestExecuted") + $": {cmd.Name}");
-            else
-                ToastService.Instance.ShowError(LocalizationService.Get("TestFailed") + $": {cmd.Name}");
-        }
-        catch (Exception ex)
-        {
-            ToastService.Instance.ShowError($"{LocalizationService.Get("TestFailed")}: {ex.Message}");
-        }
-        finally
-        {
-            TestButton.IsEnabled = true;
-        }
+        if (!CommitGrid() || CommandsGrid.SelectedItem is not CommandConfig cmd) return;
+        var (path, args) = CommandPolicy.Expand(cmd, "Quanta + 123");
+        System.Windows.MessageBox.Show(this, $"{path} {args}".Trim(), LocalizationService.Get("Preview"),
+            MessageBoxButton.OK, MessageBoxImage.Information);
     }
 }

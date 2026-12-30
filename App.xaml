@@ -6,6 +6,7 @@
             <ResourceDictionary.MergedDictionaries>
                 <!-- 默认加载亮色主题；ThemeService.ApplyTheme() 启动时按配置替换 -->
                 <ResourceDictionary Source="Resources/Themes/LightTheme.xaml"/>
+                <ResourceDictionary Source="Resources/Controls.xaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

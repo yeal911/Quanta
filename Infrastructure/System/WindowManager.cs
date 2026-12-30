@@ -115,7 +115,7 @@ public class WindowManager
             GetWindowThreadProcessId(hWnd, out uint processId);
             try
             {
-                var process = Process.GetProcessById((int)processId);
+                using var process = Process.GetProcessById((int)processId);
                 // 过滤掉 Quanta 自身和 OpenCode（IDE）的窗口
                 if (process.ProcessName.Equals("Quanta", StringComparison.OrdinalIgnoreCase) ||
                     process.ProcessName.Equals("opencode", StringComparison.OrdinalIgnoreCase) ||
@@ -143,7 +143,7 @@ public class WindowManager
             if (hasOwner && (exStyle & WS_EX_APPWINDOW) == 0) return true;
 
             // 将符合条件的窗口添加到结果列表中
-            windows.Add(new SearchResult { Title = title, Type = SearchResultType.Window, WindowHandle = hWnd, Path = $"Window: {title}" });
+            windows.Add(new SearchResult { Data = processId, Title = title, Type = SearchResultType.Window, WindowHandle = hWnd, Path = $"Window: {title}" });
             return true;
         }, IntPtr.Zero);
         return windows;
@@ -169,4 +169,22 @@ public class WindowManager
     /// <param name="result">包含窗口句柄信息的搜索结果对象</param>
     /// <returns>激活成功返回 true，如果结果类型不是窗口则返回 false</returns>
     public bool ActivateWindow(SearchResult result) => result.Type == SearchResultType.Window && ActivateWindow(result.WindowHandle);
+
+    public bool OpenAnother(SearchResult window)
+    {
+        GetWindowThreadProcessId(window.WindowHandle, out var pid);
+        if (pid == 0 || window.Data is not uint original || pid != original) return false;
+        try
+        {
+            using var process = Process.GetProcessById((int)pid);
+            string? path = process.MainModule?.FileName;
+            if (path == null) return false;
+            using var instance = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or global::System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+    }
 }

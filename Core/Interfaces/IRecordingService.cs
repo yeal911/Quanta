@@ -68,6 +68,7 @@ public enum RecordingState { Idle, Recording, Paused, Stopping }
 /// </summary>
 public class RecordingProgressEventArgs : EventArgs
 {
+    public double Peak { get; init; }
     public TimeSpan Duration { get; init; }
     public long FileSizeBytes { get; init; }
     public string FileSizeDisplay => FormatSize(FileSizeBytes);
