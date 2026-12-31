@@ -277,6 +277,16 @@ public partial class MainViewModel : ObservableObject
         SelectedResult = null;
     }
 
+    /// <summary>保留搜索框中的命令，只显示本次取色结果。</summary>
+    internal void ShowPickedColor(byte r, byte g, byte b)
+    {
+        var result = CommandRouter.CreateColorResult(r, g, b);
+        Results.Clear();
+        Results.Add(result);
+        SelectedIndex = 0;
+        SelectedResult = result;
+    }
+
     /// <summary>
     /// 主题变更事件，供视图层订阅以更新 UI（如图标）。
     /// </summary>
@@ -311,13 +321,17 @@ public partial class MainViewModel : ObservableObject
     {
         _searchCts?.Cancel();
         _searchCts = new CancellationTokenSource();
+        var token = _searchCts.Token;
 
         try
         {
             IsLoading = true;
-            await Task.Delay(30, _searchCts.Token);
+            // 精确匹配时同步选中取色命令，快速按 Enter 也不会执行上一条结果。
+            if (!SearchEngine.IsColorQuery(SearchText))
+                await Task.Delay(30, token);
 
-            var results = await _searchEngine.SearchAsync(SearchText, _searchCts.Token);
+            var results = await _searchEngine.SearchAsync(SearchText, token);
+            token.ThrowIfCancellationRequested();
 
             Results.Clear();
             foreach (var r in results)
@@ -326,6 +340,7 @@ public partial class MainViewModel : ObservableObject
             }
 
             SelectedIndex = Results.Count > 0 ? 0 : -1;
+            SelectedResult = Results.FirstOrDefault();
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -334,7 +349,7 @@ public partial class MainViewModel : ObservableObject
         }
         finally
         {
-            IsLoading = false;
+            if (!token.IsCancellationRequested) IsLoading = false;
         }
     }
 }

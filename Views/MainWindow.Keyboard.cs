@@ -70,6 +70,8 @@ public partial class MainWindow
                 break;
 
             case Key.Enter:
+                if (e.OriginalSource is System.Windows.Controls.Button { DataContext: SearchResult { HasColor: true } })
+                    return; // 由当前聚焦的色值按钮处理
                 _ = ExecuteSelectedAsync();
                 e.Handled = true;
                 break;
@@ -215,6 +217,13 @@ public partial class MainWindow
     /// </summary>
     private async Task ExecuteSelectedAsync()
     {
+        if (_viewModel.SelectedResult?.Type == SearchResultType.ColorPicker)
+        {
+            if (!_viewModel.IsLoading && !_viewModel.IsParamMode)
+                await PickScreenColorAsync();
+            return;
+        }
+
         // 剪贴板历史项：执行后自动粘贴到前台窗口
         if (_viewModel.SelectedResult?.GroupLabel == LocalizationService.Get("GroupClip"))
             _pendingPaste = true;
@@ -241,6 +250,8 @@ public partial class MainWindow
     private void ResultsList_MouseClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         var item = (e.OriginalSource as FrameworkElement)?.DataContext as SearchResult;
+        // PreviewMouseLeftButtonUp 先于按钮 Click。色值按钮只复制自身的内容。
+        if (item?.HasColor == true) return;
         if (item != null)
         {
             _viewModel.SelectedResult = item;

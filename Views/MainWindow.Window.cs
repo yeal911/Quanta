@@ -21,6 +21,12 @@ public partial class MainWindow
     /// </summary>
     public void ToggleVisibility()
     {
+        if (_colorPicker != null)
+        {
+            _colorPicker.Close();
+            return;
+        }
+
         if (_isVisible)
             HideWindow();
         else
