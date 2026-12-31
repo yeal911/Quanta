@@ -37,7 +37,9 @@ public enum SearchResultType
     /// <summary>系统操作（设置、关于、切换语言）</summary>
     SystemAction,
     /// <summary>录音命令</summary>
-    RecordCommand
+    RecordCommand,
+    /// <summary>屏幕取色（确认后才启动）</summary>
+    ColorPicker
 }
 
 /// <summary>
@@ -104,6 +106,8 @@ public class SearchResult
 
     /// <summary>颜色信息，当结果为颜色转换时使用（包含HEX、RGB、HSL）</summary>
     public ColorInfo? ColorInfo { get; set; }
+
+    public bool HasColor => ColorInfo != null;
 
     /// <summary>二维码对应的原始文本内容</summary>
     public string QRCodeContent { get; set; } = "";
@@ -219,6 +223,8 @@ public class CommandResult
 /// </summary>
 public class ColorInfo
 {
+    public string CopyHint => LocalizationService.Get("ColorCopyHint");
+
     /// <summary>HEX格式</summary>
     public string Hex { get; set; } = "";
 

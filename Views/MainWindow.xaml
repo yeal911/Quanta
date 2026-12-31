@@ -125,6 +125,42 @@
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="ColorValueButton" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource WindowBackground}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryText}"/>
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="3,0"/>
+            <Setter Property="ToolTip" Value="{Binding ColorInfo.CopyHint}"/>
+            <EventSetter Event="Click" Handler="CopyColor_Click"/>
+            <EventSetter Event="MouseRightButtonUp" Handler="CopyColor_RightClick"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Frame" Background="{TemplateBinding Background}" CornerRadius="4"
+                                BorderThickness="1" BorderBrush="{DynamicResource InputBorder}" Padding="7,6">
+                            <StackPanel Orientation="Horizontal">
+                                <ContentPresenter VerticalAlignment="Center"/>
+                                <TextBlock x:Name="CopyIcon" Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets"
+                                           Foreground="{DynamicResource SecondaryText}" FontSize="11"
+                                           Margin="6,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="{DynamicResource MenuItemSelectedBackground}"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="Copied">
+                                <Setter TargetName="CopyIcon" Property="Text" Value="&#xE73E;"/>
+                                <Setter TargetName="CopyIcon" Property="Foreground" Value="{DynamicResource MenuItemSelectedForeground}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="ThemeToggleStyle" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -355,38 +391,16 @@
                                            Stretch="Uniform" HorizontalAlignment="Center"/>
                                 </Grid>
 
-                                <!-- Color preview: show color swatch + all 3 formats -->
-                                <Grid x:Name="ColorContainer" Visibility="Collapsed">
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <!-- Color swatch -->
-                                        <Image Source="{Binding ColorPreviewImage}" Width="30" Height="30"
-                                               Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                        <!-- HEX -->
-                                        <TextBlock Text="{Binding ColorInfo.Hex}" FontSize="11" FontFamily="Consolas" 
-                                                   Foreground="#0078D4" VerticalAlignment="Center" Margin="0,0,8,0"
-                                                    Cursor="Hand" MouseRightButtonUp="CopyColorHex_RightClick">
-                                            <TextBlock.ToolTip>
-                                                <ToolTip x:Name="CopyHexTooltip"/>
-                                            </TextBlock.ToolTip>
-                                        </TextBlock>
-                                        <!-- RGB -->
-                                        <TextBlock Text="{Binding ColorInfo.Rgb}" FontSize="11" FontFamily="Consolas" 
-                                                   Foreground="#E67E22" VerticalAlignment="Center" Margin="0,0,8,0"
-                                                   Cursor="Hand" MouseRightButtonUp="CopyColorRgb_RightClick">
-                                            <TextBlock.ToolTip>
-                                                <ToolTip x:Name="CopyRgbTooltip"/>
-                                            </TextBlock.ToolTip>
-                                        </TextBlock>
-                                        <!-- HSL -->
-                                        <TextBlock Text="{Binding ColorInfo.Hsl}" FontSize="11" FontFamily="Consolas" 
-                                                   Foreground="#27AE60" VerticalAlignment="Center"
-                                                   Cursor="Hand" MouseRightButtonUp="CopyColorHsl_RightClick">
-                                            <TextBlock.ToolTip>
-                                                <ToolTip x:Name="CopyHslTooltip"/>
-                                            </TextBlock.ToolTip>
-                                        </TextBlock>
-                                    </StackPanel>
-                                </Grid>
+                                <!-- 屏幕取色显示 HEX 与 RGB，手动输入颜色还可复制 HSL。 -->
+                                <StackPanel x:Name="ColorContainer" Visibility="Collapsed" Orientation="Horizontal"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Border BorderThickness="1" BorderBrush="{DynamicResource InputBorder}" Margin="0,0,5,0">
+                                        <Image Source="{Binding ColorPreviewImage}" Width="28" Height="28"/>
+                                    </Border>
+                                    <Button Content="{Binding ColorInfo.Hex}" Style="{StaticResource ColorValueButton}"/>
+                                    <Button Content="{Binding ColorInfo.Rgb}" Style="{StaticResource ColorValueButton}"/>
+                                    <Button x:Name="HslButton" Content="{Binding ColorInfo.Hsl}" Style="{StaticResource ColorValueButton}"/>
+                                </StackPanel>
 
                                 <!-- RecordCommand result: show recording config panel -->
                                 <Grid x:Name="RecordContainer" Visibility="Collapsed">
@@ -478,8 +492,10 @@
                                     <Setter TargetName="NormalContainer" Property="Visibility" Value="Collapsed"/>
                                     <Setter TargetName="RecordContainer" Property="Visibility" Value="Visible"/>
                                 </DataTrigger>
-                                <!-- Color preview trigger: check IconText for 🎨 -->
-                                <DataTrigger Binding="{Binding IconText}" Value="🎨">
+                                <DataTrigger Binding="{Binding ColorInfo.Hsl}" Value="">
+                                    <Setter TargetName="HslButton" Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding HasColor}" Value="True">
                                     <Setter TargetName="NormalContainer" Property="Visibility" Value="Collapsed"/>
                                     <Setter TargetName="ColorContainer" Property="Visibility" Value="Visible"/>
                                 </DataTrigger>

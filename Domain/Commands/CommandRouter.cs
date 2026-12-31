@@ -474,37 +474,7 @@ public class CommandRouter
                 return null;
             }
 
-            // RGB转HSL
-            double h, s, l;
-            RgbToHsl(r, g, b, out h, out s, out l);
-
-            // 构建三种格式的输出
-            string hexStr = $"#{r:X2}{g:X2}{b:X2}";
-            string rgbStr = $"rgb({r}, {g}, {b})";
-            string hslStr = $"hsl({h:F0}, {s:F0}%, {l:F0}%)";
-
-            // 创建颜色预览
-            var colorBitmap = CreateColorPreview((byte)r, (byte)g, (byte)b);
-
-            // 主标题显示HEX，副标题显示完整转换结果
-            return new SearchResult
-            {
-                Title = hexStr,
-                Subtitle = $"{rgbStr} · {hslStr}",
-                Type = SearchResultType.Calculator,
-                GroupLabel = "",
-                GroupOrder = 0,
-                MatchScore = 1.0,
-                IconText = "🎨",
-                QueryMatch = hexStr,
-                ColorPreviewImage = colorBitmap,
-                ColorInfo = new ColorInfo
-                {
-                    Hex = hexStr,
-                    Rgb = rgbStr,
-                    Hsl = hslStr
-                }
-            };
+            return CreateColorResult((byte)r, (byte)g, (byte)b, includeHsl: true);
         }
         catch (Exception ex)
         {
@@ -513,10 +483,39 @@ public class CommandRouter
         }
     }
 
+    // 取色和手动颜色转换共用格式与色块，按 Enter 默认复制 HEX。
+    internal static SearchResult CreateColorResult(byte r, byte g, byte b, bool includeHsl = false)
+    {
+        var color = new ColorInfo
+        {
+            Hex = $"#{r:X2}{g:X2}{b:X2}",
+            Rgb = $"rgb({r}, {g}, {b})"
+        };
+        if (includeHsl)
+        {
+            RgbToHsl(r, g, b, out var h, out var s, out var l);
+            color.Hsl = $"hsl({h:F0}, {s:F0}%, {l:F0}%)";
+        }
+
+        return new SearchResult
+        {
+            Title = color.Hex,
+            Subtitle = includeHsl ? $"{color.Rgb} · {color.Hsl}" : color.Rgb,
+            Type = SearchResultType.Calculator,
+            GroupLabel = "",
+            MatchScore = 1.0,
+            IconText = "🎨",
+            QueryMatch = color.Hex,
+            ColorPreviewImage = CreateColorPreview(r, g, b),
+            ColorInfo = color,
+            Data = new CommandResult { Success = true, Output = color.Hex }
+        };
+    }
+
     /// <summary>
     /// RGB转HSL
     /// </summary>
-    private void RgbToHsl(int r, int g, int b, out double h, out double s, out double l)
+    private static void RgbToHsl(int r, int g, int b, out double h, out double s, out double l)
     {
         double rNorm = r / 255.0;
         double gNorm = g / 255.0;
@@ -579,7 +578,7 @@ public class CommandRouter
     /// <summary>
     /// 创建颜色预览位图
     /// </summary>
-    private System.Windows.Media.Imaging.BitmapImage CreateColorPreview(byte r, byte g, byte b)
+    private static System.Windows.Media.Imaging.BitmapImage CreateColorPreview(byte r, byte g, byte b)
     {
         int width = 40;
         int height = 40;

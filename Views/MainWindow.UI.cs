@@ -8,11 +8,9 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using Quanta.Helpers;
-using Quanta.Models;
 using Quanta.Services;
 using Quanta.Core.Interfaces;
 using WpfButton = System.Windows.Controls.Button;
-using WpfToolTip = System.Windows.Controls.ToolTip;
 
 namespace Quanta.Views;
 
@@ -128,20 +126,6 @@ public partial class MainWindow
     {
         if (FindName("ThemeToggleButton") is WpfButton themeBtn)
             themeBtn.ToolTip = LocalizationService.Get("ThemeSwitch");
-
-        try
-        {
-            if (FindName("CopyHexTooltip") is WpfToolTip hexTip)
-                hexTip.Content = LocalizationService.Get("RightClickCopy");
-            if (FindName("CopyRgbTooltip") is WpfToolTip rgbTip)
-                rgbTip.Content = LocalizationService.Get("RightClickCopy");
-            if (FindName("CopyHslTooltip") is WpfToolTip hslTip)
-                hslTip.Content = LocalizationService.Get("RightClickCopy");
-        }
-        catch
-        {
-            // ToolTips 可能尚未初始化
-        }
     }
 
     /// <summary>
@@ -219,69 +203,31 @@ public partial class MainWindow
 
     // ── 颜色复制事件处理 ──────────────────────────────────────────────
 
-    private void CopyColorHex_Click(object sender, RoutedEventArgs e)
+    private void CopyColor_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is MenuItem menuItem && menuItem.Parent is ContextMenu contextMenu)
-        {
-            var textBlock = contextMenu.PlacementTarget as TextBlock;
-            if (textBlock?.DataContext is SearchResult result && result.ColorInfo != null)
-            {
-                System.Windows.Clipboard.SetText(result.ColorInfo.Hex);
-                ToastService.Instance.ShowInfo(LocalizationService.Get("ColorCopied", result.ColorInfo.Hex));
-            }
-        }
+        e.Handled = true;
+        if (sender is WpfButton { Content: string value } button)
+            CopyColor(button, value);
     }
 
-    private void CopyColorRgb_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem menuItem && menuItem.Parent is ContextMenu contextMenu)
-        {
-            var textBlock = contextMenu.PlacementTarget as TextBlock;
-            if (textBlock?.DataContext is SearchResult result && result.ColorInfo != null)
-            {
-                System.Windows.Clipboard.SetText(result.ColorInfo.Rgb);
-                ToastService.Instance.ShowInfo(LocalizationService.Get("ColorCopied", result.ColorInfo.Rgb));
-            }
-        }
-    }
+    private void CopyColor_RightClick(object sender, MouseButtonEventArgs e) => CopyColor_Click(sender, e);
 
-    private void CopyColorHsl_Click(object sender, RoutedEventArgs e)
+    private static async void CopyColor(WpfButton button, string value)
     {
-        if (sender is MenuItem menuItem && menuItem.Parent is ContextMenu contextMenu)
+        try
         {
-            var textBlock = contextMenu.PlacementTarget as TextBlock;
-            if (textBlock?.DataContext is SearchResult result && result.ColorInfo != null)
-            {
-                System.Windows.Clipboard.SetText(result.ColorInfo.Hsl);
-                ToastService.Instance.ShowInfo(LocalizationService.Get("ColorCopied", result.ColorInfo.Hsl));
-            }
+            System.Windows.Clipboard.SetText(value);
         }
-    }
+        catch (System.Runtime.InteropServices.ExternalException ex)
+        {
+            Logger.Warn($"[Color] Clipboard unavailable: {ex.Message}");
+            ToastService.Instance.ShowError(LocalizationService.Get("CopyFailed"));
+            return;
+        }
 
-    private void CopyColorHex_RightClick(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is TextBlock textBlock && textBlock.DataContext is SearchResult result && result.ColorInfo != null)
-        {
-            System.Windows.Clipboard.SetText(result.ColorInfo.Hex);
-            ToastService.Instance.ShowInfo(LocalizationService.Get("ColorCopied", result.ColorInfo.Hex));
-        }
-    }
-
-    private void CopyColorRgb_RightClick(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is TextBlock textBlock && textBlock.DataContext is SearchResult result && result.ColorInfo != null)
-        {
-            System.Windows.Clipboard.SetText(result.ColorInfo.Rgb);
-            ToastService.Instance.ShowInfo(LocalizationService.Get("ColorCopied", result.ColorInfo.Rgb));
-        }
-    }
-
-    private void CopyColorHsl_RightClick(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is TextBlock textBlock && textBlock.DataContext is SearchResult result && result.ColorInfo != null)
-        {
-            System.Windows.Clipboard.SetText(result.ColorInfo.Hsl);
-            ToastService.Instance.ShowInfo(LocalizationService.Get("ColorCopied", result.ColorInfo.Hsl));
-        }
+        // 原地给出反馈，不抢焦点，方便连续复制不同格式。
+        button.Tag = "Copied";
+        await Task.Delay(1200);
+        button.Tag = null;
     }
 }

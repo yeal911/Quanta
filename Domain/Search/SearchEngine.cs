@@ -146,6 +146,7 @@ public class SearchEngine
         new() { Keyword = "spanish",   Type = "SystemAction", Path = "spanish",   IsBuiltIn = true, IconPath = "ES", GroupKey = "GroupQuanta" },
         new() { Keyword = "winrecord", Type = "SystemAction", Path = "winrecord", IsBuiltIn = true, IconPath = "🎤", GroupKey = "GroupApp" },
         // ── Quanta 特色功能（GroupFeature）──────────────────────
+        new() { Keyword = "color",     Type = "ColorPicker",  Path = "color",     IsBuiltIn = true, IconPath = "🎨", GroupKey = "GroupFeature" },
         // record/clip 加入模板仅用于模糊匹配发现；实际执行逻辑由 SearchAsync 短路处理
         // clip 使用 SystemAction，点击无效果但不会报错；用户需输入 "clip" 进入剪贴板历史
         new() { Keyword = "record",    Type = "RecordCommand", Path = "record",   IsBuiltIn = true, IconPath = "🎙", GroupKey = "GroupFeature" },
@@ -302,10 +303,17 @@ public class SearchEngine
             return new List<SearchResult> { BuildRecordCommandResult(filePrefix) };
         }
 
-        var results = new ConcurrentBag<SearchResult>();
-
         // ── 1. 搜索自定义命令和内置命令（同步，始终执行）──────────
+        if (IsColorQuery(query))
+        {
+            // 立即返回精确匹配，保留同名自定义命令的优先级。
+            var matches = SearchCustomCommands("color")
+                .Where(r => r.Title.Equals("color", StringComparison.OrdinalIgnoreCase)).ToList();
+            return IndexResults(matches, "color");
+        }
+
         var customResults = SearchCustomCommands(query);
+        var results = new ConcurrentBag<SearchResult>();
         foreach (var r in customResults) results.Add(r);
 
         // ── 2. 通过命令路由器处理特殊命令（计算、网页搜索、单位换算）──
@@ -466,7 +474,11 @@ public class SearchEngine
             .Take(_maxResults)
             .ToList();
 
-        // 为每个结果设置索引和 QueryMatch
+        return IndexResults(finalList, query);
+    }
+
+    private static List<SearchResult> IndexResults(List<SearchResult> finalList, string query)
+    {
         for (int i = 0; i < finalList.Count; i++)
         {
             finalList[i].Index = i + 1;
@@ -475,6 +487,9 @@ public class SearchEngine
         }
         return finalList;
     }
+
+    internal static bool IsColorQuery(string query) =>
+        query.Trim().Equals("color", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// 在自定义命令和内置命令中搜索匹配项。
@@ -497,6 +512,7 @@ public class SearchEngine
             var resultType = cmd.Type.ToLowerInvariant() switch
             {
                 "systemaction" => SearchResultType.SystemAction,
+                "colorpicker" when cmd.IsBuiltIn => SearchResultType.ColorPicker,
                 "recordcommand" => SearchResultType.RecordCommand,
                 _ => SearchResultType.CustomCommand
             };
@@ -587,7 +603,7 @@ public class SearchEngine
         var allCommands = _customCommands.Concat(GetBuiltInCommands()).ToList();
 
         // 将所有命令按关键字索引，方便按使用记录 ID 查找
-        var commandByKey = allCommands.ToDictionary(c => $"cmd:{c.Keyword}", c => c);
+        var commandByKey = allCommands.DistinctBy(c => c.Keyword).ToDictionary(c => $"cmd:{c.Keyword}", c => c);
 
         // ── 1. 优先展示最近使用过的命令 ──────────────────────────
         var recentIds = _usageTracker.GetRecentItemIds(_maxResults);
@@ -639,7 +655,8 @@ public class SearchEngine
             Subtitle = typeName,
             Path = cmd.Path,
             IconText = GetIconText(cmd),
-            Type = SearchResultType.CustomCommand,
+            Type = cmd is { IsBuiltIn: true, Type: "ColorPicker" }
+                ? SearchResultType.ColorPicker : SearchResultType.CustomCommand,
             CommandConfig = cmd,
             MatchScore = 0.5,
             GroupLabel = "",

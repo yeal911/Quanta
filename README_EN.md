@@ -84,6 +84,7 @@ All built-in commands support fuzzy search matching.
 | Keyword | Description |
 |---------|-------------|
 | `record` | Launch Quanta recording |
+| `color` | Pick a screen color and copy HEX or RGB |
 | `clip` | Search clipboard history |
 
 ### Quanta System Commands

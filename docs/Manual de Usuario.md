@@ -132,6 +132,7 @@ Todos los comandos integrados admiten búsqueda difusa.
 | Palabra clave | Descripción |
 |---------------|-------------|
 | `record` | Abrir el panel de grabación de Quanta |
+| `color` | Seleccionar un color de la pantalla y copiar su valor HEX o RGB |
 | `clip` | Buscar en el historial del portapapeles |
 
 ### Comandos del Sistema Quanta
@@ -227,6 +228,12 @@ Formato: `valor divisa_origen to divisa_destino`
 | `50 eur to gbp` | `£42.30 GBP` |
 
 Admite más de 40 divisas. Las tasas se almacenan en caché local durante un tiempo configurable (por defecto: 1 hora). Al expirar, se actualiza automáticamente desde la API.
+
+### Selector de color de pantalla
+
+Escribe `color` y pulsa `Enter`. Mueve el puntero para ver los píxeles ampliados y los valores en tiempo real. Haz clic o pulsa `Enter` para elegir un color. Pulsa `Esc` o haz clic derecho para cancelar.
+
+Haz clic en el valor que quieras copiar debajo del cuadro de búsqueda, por ejemplo `#4285F4` o `rgb(66, 133, 244)`. Elegir el color no modifica el portapapeles.
 
 ### Conversión de Colores
 
