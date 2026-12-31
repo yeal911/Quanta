@@ -100,7 +100,7 @@ public partial class MainWindow : Window, IMainWindowService
     /// </summary>
     private void Window_Deactivated(object sender, EventArgs e)
     {
-        if (OwnedWindows.Count > 0) return;
+        if (_colorPicker != null || OwnedWindows.Count > 0) return;
 
         // 如果窗口是最近1秒内从托盘显示的，不隐藏（避免双击托盘图标时闪烁）
         if ((DateTime.Now - LastShownFromTray).TotalMilliseconds < 1000) return;

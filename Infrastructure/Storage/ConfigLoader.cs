@@ -196,27 +196,33 @@ public static class ConfigLoader
     /// 同时更新内存缓存。
     /// </summary>
     /// <param name="config">要保存的应用配置对象</param>
-    public static void Save(AppConfig config)
+    public static void Save(AppConfig config) => TrySave(config);
+
+    internal static bool TrySave(AppConfig config)
     {
+        var watcher = _configWatcher;
+        var wasEnabled = watcher?.EnableRaisingEvents ?? false;
         try
         {
             // 保存时暂时禁用监视器，避免触发自身的 Changed 事件
-            var wasEnabled = _configWatcher?.EnableRaisingEvents ?? false;
-            if (_configWatcher != null) _configWatcher.EnableRaisingEvents = false;
+            if (wasEnabled) watcher!.EnableRaisingEvents = false;
 
             var json = JsonSerializer.Serialize(config, JsonOptions);
             File.WriteAllText(ConfigPath, json);
 
             _cachedConfig = config;
 
-            // 恢复监视器
-            if (_configWatcher != null) _configWatcher.EnableRaisingEvents = wasEnabled;
-
             Logger.Debug($"Config saved to: {ConfigPath}");
+            return true;
         }
         catch (Exception ex)
         {
             Logger.Error($"Failed to save config: {ex.Message}", ex);
+            return false;
+        }
+        finally
+        {
+            if (wasEnabled && watcher == _configWatcher) watcher!.EnableRaisingEvents = true;
         }
     }
 

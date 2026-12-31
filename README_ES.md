@@ -84,7 +84,7 @@ Todos los comandos integrados admiten búsqueda difusa.
 | Palabra clave | Descripción |
 |---------------|-------------|
 | `record` | Iniciar grabación Quanta |
-| `color` | Seleccionar un color de la pantalla y copiar su valor HEX o RGB |
+| `color` | Tomar un color de la pantalla. Por defecto, `Ctrl+1` copia HEX y `Ctrl+2` copia RGB. El selector se cierra al copiar. |
 | `clip` | Buscar historial del portapapeles |
 
 ### Comandos del Sistema Quanta

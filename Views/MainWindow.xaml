@@ -391,7 +391,7 @@
                                            Stretch="Uniform" HorizontalAlignment="Center"/>
                                 </Grid>
 
-                                <!-- 屏幕取色显示 HEX 与 RGB，手动输入颜色还可复制 HSL。 -->
+                                <!-- 手动输入颜色时分别复制 HEX、RGB 和 HSL。 -->
                                 <StackPanel x:Name="ColorContainer" Visibility="Collapsed" Orientation="Horizontal"
                                             HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <Border BorderThickness="1" BorderBrush="{DynamicResource InputBorder}" Margin="0,0,5,0">
@@ -399,7 +399,7 @@
                                     </Border>
                                     <Button Content="{Binding ColorInfo.Hex}" Style="{StaticResource ColorValueButton}"/>
                                     <Button Content="{Binding ColorInfo.Rgb}" Style="{StaticResource ColorValueButton}"/>
-                                    <Button x:Name="HslButton" Content="{Binding ColorInfo.Hsl}" Style="{StaticResource ColorValueButton}"/>
+                                    <Button Content="{Binding ColorInfo.Hsl}" Style="{StaticResource ColorValueButton}"/>
                                 </StackPanel>
 
                                 <!-- RecordCommand result: show recording config panel -->
@@ -491,9 +491,6 @@
                                 <DataTrigger Binding="{Binding Type}" Value="RecordCommand">
                                     <Setter TargetName="NormalContainer" Property="Visibility" Value="Collapsed"/>
                                     <Setter TargetName="RecordContainer" Property="Visibility" Value="Visible"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding ColorInfo.Hsl}" Value="">
-                                    <Setter TargetName="HslButton" Property="Visibility" Value="Collapsed"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding HasColor}" Value="True">
                                     <Setter TargetName="NormalContainer" Property="Visibility" Value="Collapsed"/>

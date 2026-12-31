@@ -201,6 +201,10 @@ public class RecordingSettings
 /// </summary>
 public class AppSettings
 {
+    /// <summary>仅在取色窗口内生效，旧配置缺少字段时使用默认值。</summary>
+    public string ColorHexShortcut { get; set; } = "Ctrl+1";
+    public string ColorRgbShortcut { get; set; } = "Ctrl+2";
+
     /// <summary>是否随 Windows 系统启动</summary>
     [JsonPropertyName("StartWithWindows")] public bool StartWithWindows { get; set; }
 

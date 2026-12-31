@@ -277,16 +277,6 @@ public partial class MainViewModel : ObservableObject
         SelectedResult = null;
     }
 
-    /// <summary>保留搜索框中的命令，只显示本次取色结果。</summary>
-    internal void ShowPickedColor(byte r, byte g, byte b)
-    {
-        var result = CommandRouter.CreateColorResult(r, g, b);
-        Results.Clear();
-        Results.Add(result);
-        SelectedIndex = 0;
-        SelectedResult = result;
-    }
-
     /// <summary>
     /// 主题变更事件，供视图层订阅以更新 UI（如图标）。
     /// </summary>

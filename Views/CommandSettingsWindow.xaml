@@ -174,6 +174,36 @@
                                            Foreground="{DynamicResource SecondaryText}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </StackPanel>
+
+                        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="0,4,0,0">
+                                <StackPanel.Resources>
+                                    <Style x:Key="ColorShortcutBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                        <Setter Property="IsReadOnly" Value="True"/>
+                                        <Setter Property="InputMethod.IsInputMethodEnabled" Value="False"/>
+                                        <Setter Property="Width" Value="184"/>
+                                        <Setter Property="Padding" Value="8,4"/>
+                                        <Setter Property="FontFamily" Value="Consolas"/>
+                                        <Setter Property="FontSize" Value="12"/>
+                                        <Setter Property="BorderThickness" Value="1"/>
+                                        <EventSetter Event="PreviewKeyDown" Handler="ColorShortcut_PreviewKeyDown"/>
+                                        <EventSetter Event="LostKeyboardFocus" Handler="ColorShortcut_LostKeyboardFocus"/>
+                                    </Style>
+                                </StackPanel.Resources>
+                                <TextBlock x:Name="ColorPickerLabel" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"
+                                           Foreground="{DynamicResource SectionHeaderText}" FontFamily="微软雅黑"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <TextBlock Text="HEX" Width="168" Foreground="{DynamicResource SecondaryText}" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="ColorHexShortcutBox" AutomationProperties.Name="HEX" Style="{StaticResource ColorShortcutBox}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <TextBlock Text="RGB" Width="168" Foreground="{DynamicResource SecondaryText}" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="ColorRgbShortcutBox" AutomationProperties.Name="RGB" Style="{StaticResource ColorShortcutBox}"/>
+                                </StackPanel>
+                                <TextBlock x:Name="ColorShortcutHelp" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource SecondaryText}"/>
+                            </StackPanel>
+                        </ScrollViewer>
                     </Grid>
 
                     <!-- 录音配置 Panel -->

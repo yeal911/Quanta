@@ -13,13 +13,18 @@ public partial class MainWindow
         try
         {
             _colorPicker = new ColorPickerWindow { Owner = this };
-            // 保留模态窗口的所有者与当前查询，但让启动器完全退出取样画面。
             BeginAnimation(OpacityProperty, null);
             Opacity = 0;
             await Dispatcher.Yield(DispatcherPriority.Background);
 
-            if (_colorPicker.ShowDialog() == true && _colorPicker.Selection is { } color)
-                _viewModel.ShowPickedColor(color.R, color.G, color.B);
+            if (_colorPicker.ShowDialog() == true)
+            {
+                // 剪贴板写入成功后直接隐藏透明的启动器。普通淡出动画会先把它恢复为不透明。
+                _isVisible = false;
+                _pendingPaste = false;
+                Hide();
+                _viewModel.ClearSearch();
+            }
             else if (_colorPicker.Failure is { } failure)
                 throw failure;
         }
@@ -31,9 +36,12 @@ public partial class MainWindow
         finally
         {
             _colorPicker = null;
-            Opacity = 1;
-            SearchBox.Focus();
-            SearchBox.SelectAll();
+            if (IsVisible)
+            {
+                Opacity = 1;
+                SearchBox.Focus();
+                SearchBox.SelectAll();
+            }
         }
     }
 }

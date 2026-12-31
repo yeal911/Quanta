@@ -132,7 +132,7 @@ All built-in commands support fuzzy matching.
 | Keyword | Description |
 |---------|-------------|
 | `record` | Launch Quanta recording panel |
-| `color` | Pick a screen color and copy HEX or RGB |
+| `color` | Pick a screen color. By default, `Ctrl+1` copies HEX and `Ctrl+2` copies RGB. Copying closes the picker. |
 | `clip` | Search clipboard history |
 
 ### Quanta System Commands
@@ -231,9 +231,9 @@ Supports 40+ currencies. Rates are cached locally for a configurable duration (d
 
 ### Screen color picker
 
-Type `color` and press `Enter`. Move the pointer to preview magnified pixels and live color values. Click or press `Enter` to pick a color. Press `Esc` or right-click to cancel.
+Type `color`, press `Enter`, and hover over a pixel. Press `Ctrl+1` to copy HEX (e.g. `#4285F4`) or `Ctrl+2` to copy RGB (e.g. `rgb(66, 133, 244)`). Copying closes the picker. Press `Esc` or right-click to cancel.
 
-Click a value below the search box to copy just that format, for example `#4285F4` or `rgb(66, 133, 244)`. Picking a color leaves the clipboard unchanged.
+In **Settings → General → Screen color picker**, click either field and press a new shortcut to save it. The picker shows the current shortcuts. They apply only while picking. In the launcher, Ctrl+number still runs a search result.
 
 ### Color Conversion
 
