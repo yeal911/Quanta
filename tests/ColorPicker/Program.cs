@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -18,10 +19,7 @@ internal static class Program
     private static int Main()
     {
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        app.Resources.MergedDictionaries.Add(new ResourceDictionary
-        {
-            Source = new Uri("/Quanta;component/Resources/Themes/LightTheme.xaml", UriKind.Relative)
-        });
+        app.Resources.MergedDictionaries.Add(Theme("Light"));
         app.Startup += async (_, _) =>
         {
             try
@@ -37,6 +35,11 @@ internal static class Program
         };
         return app.Run();
     }
+
+    private static ResourceDictionary Theme(string name) => new()
+    {
+        Source = new Uri($"/Quanta;component/Resources/Themes/{name}Theme.xaml", UriKind.Relative)
+    };
 
     private static void Check(bool passed, string test)
     {
@@ -95,27 +98,31 @@ internal static class Program
         Check(Clipboard.GetText() == "unchanged" && vm.SelectedResult?.Type == SearchResultType.ColorPicker,
             "Escape preserves clipboard and command");
 
-        KeyDown(main, Key.Enter);
+        // 第二次用鼠标从命令行启动，确保这一击不会立即确认颜色。
+        await Click((ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0));
         picker = await WaitForPicker();
         var hexPreview = (TextBlock)picker.FindName("Hex");
         await WaitUntil(() => hexPreview.Text == "#4285F4");
         Check(picker.IsMouseCaptured && main.Opacity == 0, "Live preview samples the test surface with launcher hidden");
-        picker.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
-            { RoutedEvent = Mouse.PreviewMouseUpEvent });
+        backdrop.Background = new SolidColorBrush(Color.FromRgb(3, 127, 244));
+        await WaitUntil(() => hexPreview.Text == "#037FF4");
+        Check(((TextBlock)picker.FindName("Rgb")).Text == "rgb(3, 127, 244)", "Live RGB follows screen changes");
+        backdrop.Background = new SolidColorBrush(Color.FromRgb(66, 133, 244));
+        await WaitUntil(() => hexPreview.Text == "#4285F4");
+        ClickAtPointer();
         await WaitUntil(() => main.Opacity == 1 && vm.SelectedResult?.HasColor == true);
         Check(Clipboard.GetText() == "unchanged", "Picking alone does not copy");
         foreach (var theme in new[] { "Light", "Dark" })
         {
-            main.ApplyTheme(theme == "Dark");
+            Application.Current.Resources.MergedDictionaries[0] = Theme(theme);
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             var buttons = Descendants(list).OfType<Button>().Where(b => b.IsVisible).ToArray();
             Check(buttons.Select(b => b.Content).SequenceEqual(new[] { "#4285F4", "rgb(66, 133, 244)" }),
                 theme + " displays only HEX and RGB");
             foreach (var button in buttons)
             {
-                button.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
-                    { RoutedEvent = UIElement.PreviewMouseLeftButtonUpEvent });
-                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Click(button);
+                await WaitUntil(() => Clipboard.GetText() == (string)button.Content);
                 Check(Clipboard.GetText() == (string)button.Content && main.IsVisible && vm.SelectedResult?.HasColor == true,
                     theme + " copies only " + button.Content);
             }
@@ -123,6 +130,26 @@ internal static class Program
         main.Close();
         backdrop.Close();
     }
+
+    private static async Task Click(FrameworkElement target)
+    {
+        var point = target.PointToScreen(new Point(target.ActualWidth / 2, target.ActualHeight / 2));
+        SetCursorPos((int)point.X, (int)point.Y);
+        await WaitUntil(() => target.IsMouseOver);
+        ClickAtPointer();
+    }
+
+    private static void ClickAtPointer()
+    {
+        mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero); // left down
+        mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); // left up
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool SetCursorPos(int x, int y);
+
+    [DllImport("user32.dll")]
+    private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
 
     private static async Task<ColorPickerWindow> WaitForPicker()
     {
