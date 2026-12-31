@@ -2,3 +2,5 @@
 /obj/
 /.claude/
 /.idea/
+/tests/**/bin/
+/tests/**/obj/

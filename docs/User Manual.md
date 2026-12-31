@@ -132,6 +132,7 @@ All built-in commands support fuzzy matching.
 | Keyword | Description |
 |---------|-------------|
 | `record` | Launch Quanta recording panel |
+| `color` | Pick a screen color and copy HEX or RGB |
 | `clip` | Search clipboard history |
 
 ### Quanta System Commands
@@ -227,6 +228,12 @@ Format: `value source_currency to target_currency`
 | `50 eur to gbp` | `£42.30 GBP` |
 
 Supports 40+ currencies. Rates are cached locally for a configurable duration (default: 1 hour). Expired cache triggers an automatic API refresh.
+
+### Screen color picker
+
+Type `color` and press `Enter`. Move the pointer to preview magnified pixels and live color values. Click or press `Enter` to pick a color. Press `Esc` or right-click to cancel.
+
+Click a value below the search box to copy just that format, for example `#4285F4` or `rgb(66, 133, 244)`. Picking a color leaves the clipboard unchanged.
 
 ### Color Conversion
 

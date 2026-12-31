@@ -145,8 +145,8 @@ public class SearchEngine
         new() { Keyword = "chinese",   Type = "SystemAction", Path = "chinese",   IsBuiltIn = true, IconPath = "中", GroupKey = "GroupQuanta" },
         new() { Keyword = "spanish",   Type = "SystemAction", Path = "spanish",   IsBuiltIn = true, IconPath = "ES", GroupKey = "GroupQuanta" },
         new() { Keyword = "winrecord", Type = "SystemAction", Path = "winrecord", IsBuiltIn = true, IconPath = "🎤", GroupKey = "GroupApp" },
-        new() { Keyword = "color",     Type = "ColorPicker",  Path = "color",     IsBuiltIn = true, IconPath = "🎨", GroupKey = "GroupFeature" },
         // ── Quanta 特色功能（GroupFeature）──────────────────────
+        new() { Keyword = "color",     Type = "ColorPicker",  Path = "color",     IsBuiltIn = true, IconPath = "🎨", GroupKey = "GroupFeature" },
         // record/clip 加入模板仅用于模糊匹配发现；实际执行逻辑由 SearchAsync 短路处理
         // clip 使用 SystemAction，点击无效果但不会报错；用户需输入 "clip" 进入剪贴板历史
         new() { Keyword = "record",    Type = "RecordCommand", Path = "record",   IsBuiltIn = true, IconPath = "🎙", GroupKey = "GroupFeature" },
@@ -304,19 +304,15 @@ public class SearchEngine
         }
 
         // ── 1. 搜索自定义命令和内置命令（同步，始终执行）──────────
-        var customResults = SearchCustomCommands(IsColorQuery(query) ? "color" : query);
         if (IsColorQuery(query))
         {
             // 立即返回精确匹配，保留同名自定义命令的优先级。
-            var matches = customResults.Where(r => r.Title.Equals("color", StringComparison.OrdinalIgnoreCase)).ToList();
-            for (int i = 0; i < matches.Count; i++)
-            {
-                matches[i].Index = i + 1;
-                matches[i].QueryMatch = "color";
-            }
-            return matches;
+            var matches = SearchCustomCommands("color")
+                .Where(r => r.Title.Equals("color", StringComparison.OrdinalIgnoreCase)).ToList();
+            return IndexResults(matches, "color");
         }
 
+        var customResults = SearchCustomCommands(query);
         var results = new ConcurrentBag<SearchResult>();
         foreach (var r in customResults) results.Add(r);
 
@@ -478,7 +474,11 @@ public class SearchEngine
             .Take(_maxResults)
             .ToList();
 
-        // 为每个结果设置索引和 QueryMatch
+        return IndexResults(finalList, query);
+    }
+
+    private static List<SearchResult> IndexResults(List<SearchResult> finalList, string query)
+    {
         for (int i = 0; i < finalList.Count; i++)
         {
             finalList[i].Index = i + 1;

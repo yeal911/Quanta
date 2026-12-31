@@ -98,17 +98,34 @@ internal static class Program
         Check(Clipboard.GetText() == "unchanged" && vm.SelectedResult?.Type == SearchResultType.ColorPicker,
             "Escape preserves clipboard and command");
 
-        // 第二次用鼠标从命令行启动，确保这一击不会立即确认颜色。
+        KeyDown(main, Key.Enter);
+        picker = await WaitForPicker();
+        mouse_event(0x0008, 0, 0, 0, UIntPtr.Zero); // right down
+        mouse_event(0x0010, 0, 0, 0, UIntPtr.Zero); // right up
+        await WaitUntil(() => main.Opacity == 1);
+        Check(Clipboard.GetText() == "unchanged" && !picker.IsMouseCaptured,
+            "Right-click releases capture without copying");
+
+        // 用鼠标点击启动器的命令行，确保这一击不会立即确认颜色。
         await Click((ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0));
         picker = await WaitForPicker();
         var hexPreview = (TextBlock)picker.FindName("Hex");
         await WaitUntil(() => hexPreview.Text == "#4285F4");
         Check(picker.IsMouseCaptured && main.Opacity == 0, "Live preview samples the test surface with launcher hidden");
+        SetCursorPos(1, 1);
+        await WaitUntil(() => picker.PointToScreen(new Point()) is { X: < 50, Y: < 50 });
+        Check(picker.PointToScreen(new Point()) is { X: > 1, Y: > 1 } && hexPreview.Text == "#4285F4",
+            "Top-left edge keeps the center pixel and preview in bounds");
         backdrop.Background = new SolidColorBrush(Color.FromRgb(3, 127, 244));
         await WaitUntil(() => hexPreview.Text == "#037FF4");
         Check(((TextBlock)picker.FindName("Rgb")).Text == "rgb(3, 127, 244)", "Live RGB follows screen changes");
         backdrop.Background = new SolidColorBrush(Color.FromRgb(66, 133, 244));
+        var bottom = backdrop.PointToScreen(new Point(backdrop.ActualWidth - 40, backdrop.ActualHeight - 40));
+        SetCursorPos((int)bottom.X, (int)bottom.Y);
         await WaitUntil(() => hexPreview.Text == "#4285F4");
+        await WaitUntil(() => picker.PointToScreen(new Point()) is { X: > 50, Y: > 50 });
+        var corner = picker.PointToScreen(new Point(picker.ActualWidth, picker.ActualHeight));
+        Check(corner.X < bottom.X && corner.Y < bottom.Y, "Preview flips away from the lower-right edge");
         ClickAtPointer();
         await WaitUntil(() => main.Opacity == 1 && vm.SelectedResult?.HasColor == true);
         Check(Clipboard.GetText() == "unchanged", "Picking alone does not copy");
@@ -123,7 +140,7 @@ internal static class Program
             {
                 await Click(button);
                 await WaitUntil(() => Clipboard.GetText() == (string)button.Content);
-                Check(Clipboard.GetText() == (string)button.Content && main.IsVisible && vm.SelectedResult?.HasColor == true,
+                Check((string)button.Tag == "Copied" && main.IsVisible && vm.SelectedResult?.HasColor == true,
                     theme + " copies only " + button.Content);
             }
         }

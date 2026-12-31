@@ -1,7 +1,11 @@
 name: Color picker Windows check
 on:
-  push:
-    branches: [codex/color-picker]
+  pull_request:
+    paths:
+      - '.github/workflows/color-picker-check.yml'
+      - 'Infrastructure/System/ScreenColorSampler.cs'
+      - 'Views/*ColorPicker*'
+      - 'tests/ColorPicker/**'
 
 permissions:
   contents: read
@@ -11,14 +15,13 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '8.0.x'
       - name: Compile the WPF launcher
         run: dotnet build Quanta.csproj -c Release -r win-x64 --self-contained false
       - name: Exercise the color picker
-        if: hashFiles('tests/ColorPicker/ColorPicker.csproj') != ''
         run: dotnet run --project tests/ColorPicker/ColorPicker.csproj -c Release

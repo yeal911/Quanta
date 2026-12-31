@@ -79,10 +79,14 @@ public partial class ColorPickerWindow : Window
 
     protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == Key.Escape) Close();
-        else if (e.Key == Key.Enter && !e.IsRepeat) Confirm();
-        else base.OnPreviewKeyDown(e);
+        if (e.Key is not (Key.Escape or Key.Enter))
+        {
+            base.OnPreviewKeyDown(e);
+            return;
+        }
         e.Handled = true;
+        if (e.Key == Key.Escape) Close();
+        else if (!e.IsRepeat) Confirm();
     }
 
     private void Confirm()

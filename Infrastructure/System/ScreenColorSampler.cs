@@ -11,10 +11,10 @@ namespace Quanta.Services;
 internal sealed class ScreenColorSampler
 {
     private const int Radius = 5;
-    private const int Size = Radius * 2 + 1;
+    private const int Side = Radius * 2 + 1;
     private static readonly IntPtr PerMonitorV2 = new(-4);
 
-    public WriteableBitmap Preview { get; } = new(Size, Size, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null);
+    public WriteableBitmap Preview { get; } = new(Side, Side, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null);
 
     public Color Sample(IntPtr window)
     {
@@ -25,7 +25,7 @@ internal sealed class ScreenColorSampler
         {
             var point = Cursor.Position;
             var screen = Screen.FromPoint(point).Bounds;
-            var area = new Rectangle(point.X - Radius, point.Y - Radius, Size, Size);
+            var area = new Rectangle(point.X - Radius, point.Y - Radius, Side, Side);
             MovePreview(window, point, screen, area);
             return ReadPixels(area, screen);
         }
@@ -43,7 +43,7 @@ internal sealed class ScreenColorSampler
         Preview.Lock();
         try
         {
-            using var pixels = new Bitmap(Size, Size, Preview.BackBufferStride, PixelFormat.Format32bppRgb, Preview.BackBuffer);
+            using var pixels = new Bitmap(Side, Side, Preview.BackBufferStride, PixelFormat.Format32bppRgb, Preview.BackBuffer);
             using (var graphics = Graphics.FromImage(pixels))
             {
                 // 边缘裁剪只移动拷贝的目标位置，确保十字中心仍然对应指针。
@@ -51,7 +51,7 @@ internal sealed class ScreenColorSampler
                 graphics.CopyFromScreen(visible.Left, visible.Top,
                     visible.Left - area.Left, visible.Top - area.Top, visible.Size);
             }
-            Preview.AddDirtyRect(new System.Windows.Int32Rect(0, 0, Size, Size));
+            Preview.AddDirtyRect(new System.Windows.Int32Rect(0, 0, Side, Side));
             return pixels.GetPixel(Radius, Radius);
         }
         finally
