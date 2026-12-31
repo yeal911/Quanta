@@ -132,7 +132,7 @@ Todos los comandos integrados admiten búsqueda difusa.
 | Palabra clave | Descripción |
 |---------------|-------------|
 | `record` | Abrir el panel de grabación de Quanta |
-| `color` | Seleccionar un color de la pantalla y copiar su valor HEX o RGB |
+| `color` | Tomar un color de la pantalla. Por defecto, `Ctrl+1` copia HEX y `Ctrl+2` copia RGB. El selector se cierra al copiar. |
 | `clip` | Buscar en el historial del portapapeles |
 
 ### Comandos del Sistema Quanta
@@ -231,9 +231,9 @@ Admite más de 40 divisas. Las tasas se almacenan en caché local durante un tie
 
 ### Selector de color de pantalla
 
-Escribe `color` y pulsa `Enter`. Mueve el puntero para ver los píxeles ampliados y los valores en tiempo real. Haz clic o pulsa `Enter` para elegir un color. Pulsa `Esc` o haz clic derecho para cancelar.
+Escribe `color`, pulsa `Enter` y coloca el puntero sobre el píxel deseado. Pulsa `Ctrl+1` para copiar el valor HEX (como `#4285F4`) o `Ctrl+2` para copiar el valor RGB (como `rgb(66, 133, 244)`). El selector se cierra al copiar. Pulsa `Esc` o haz clic derecho para cancelar.
 
-Haz clic en el valor que quieras copiar debajo del cuadro de búsqueda, por ejemplo `#4285F4` o `rgb(66, 133, 244)`. Elegir el color no modifica el portapapeles.
+En **Ajustes → General → Selector de color de pantalla**, haz clic en un campo y pulsa el nuevo atajo para guardarlo. Los atajos se muestran en el selector y solo se aplican mientras está abierto. En el lanzador, Ctrl+número sigue ejecutando el resultado correspondiente.
 
 ### Conversión de Colores
 

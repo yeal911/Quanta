@@ -84,7 +84,7 @@ All built-in commands support fuzzy search matching.
 | Keyword | Description |
 |---------|-------------|
 | `record` | Launch Quanta recording |
-| `color` | Pick a screen color and copy HEX or RGB |
+| `color` | Pick a screen color. By default, `Ctrl+1` copies HEX and `Ctrl+2` copies RGB. Copying closes the picker. |
 | `clip` | Search clipboard history |
 
 ### Quanta System Commands

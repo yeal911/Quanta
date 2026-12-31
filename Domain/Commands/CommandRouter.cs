@@ -474,7 +474,7 @@ public class CommandRouter
                 return null;
             }
 
-            return CreateColorResult((byte)r, (byte)g, (byte)b, includeHsl: true);
+            return CreateColorResult((byte)r, (byte)g, (byte)b);
         }
         catch (Exception ex)
         {
@@ -483,24 +483,20 @@ public class CommandRouter
         }
     }
 
-    // 取色和手动颜色转换共用格式与色块，按 Enter 默认复制 HEX。
-    internal static SearchResult CreateColorResult(byte r, byte g, byte b, bool includeHsl = false)
+    private static SearchResult CreateColorResult(byte r, byte g, byte b)
     {
+        RgbToHsl(r, g, b, out var h, out var s, out var l);
         var color = new ColorInfo
         {
             Hex = $"#{r:X2}{g:X2}{b:X2}",
-            Rgb = $"rgb({r}, {g}, {b})"
+            Rgb = $"rgb({r}, {g}, {b})",
+            Hsl = $"hsl({h:F0}, {s:F0}%, {l:F0}%)"
         };
-        if (includeHsl)
-        {
-            RgbToHsl(r, g, b, out var h, out var s, out var l);
-            color.Hsl = $"hsl({h:F0}, {s:F0}%, {l:F0}%)";
-        }
 
         return new SearchResult
         {
             Title = color.Hex,
-            Subtitle = includeHsl ? $"{color.Rgb} · {color.Hsl}" : color.Rgb,
+            Subtitle = $"{color.Rgb} · {color.Hsl}",
             Type = SearchResultType.Calculator,
             GroupLabel = "",
             MatchScore = 1.0,

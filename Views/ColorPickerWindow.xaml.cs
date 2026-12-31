@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using Quanta.Helpers;
 using Quanta.Services;
 using Media = System.Windows.Media;
 
@@ -16,13 +17,16 @@ public partial class ColorPickerWindow : Window
     private IntPtr _handle;
     private bool _closing;
 
-    internal System.Drawing.Color? Selection { get; private set; }
+    private readonly (ColorPickerShortcut Hex, ColorPickerShortcut Rgb) _shortcuts;
     internal Exception? Failure { get; private set; }
 
     public ColorPickerWindow()
     {
         InitializeComponent();
         Title = LocalizationService.Get("BuiltinCmd_color");
+        _shortcuts = ColorPickerShortcut.Read(ConfigLoader.Load().AppSettings);
+        HexShortcut.Text = _shortcuts.Hex.ToString();
+        RgbShortcut.Text = _shortcuts.Rgb.ToString();
         Hint.Text = LocalizationService.Get("ColorPickerHint");
         Magnifier.Source = _sampler.Preview;
         Swatch.Background = _brush;
@@ -42,14 +46,14 @@ public partial class ColorPickerWindow : Window
             return;
         }
 
-        if (RefreshSample() == null) return;
+        if (!RefreshSample()) return;
         Opacity = 1;
         _timer.Start();
     }
 
-    private System.Drawing.Color? RefreshSample()
+    private bool RefreshSample()
     {
-        if (_closing) return null;
+        if (_closing) return false;
         try
         {
             var color = _sampler.Sample(_handle);
@@ -60,40 +64,53 @@ public partial class ColorPickerWindow : Window
                 Hex.Text = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
                 Rgb.Text = $"rgb({color.R}, {color.G}, {color.B})";
             }
-            return color;
+            return true;
         }
         catch (Exception ex)
         {
             Failure = ex;
             Close();
-            return null;
+            return false;
         }
     }
 
     protected override void OnPreviewMouseUp(MouseButtonEventArgs e)
     {
         e.Handled = true;
-        if (e.ChangedButton == MouseButton.Left) Confirm();
-        else if (e.ChangedButton == MouseButton.Right) Close();
+        if (e.ChangedButton == MouseButton.Right) Close();
     }
 
     protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key is not (Key.Escape or Key.Enter))
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            Close();
+            return;
+        }
+
+        var shortcut = ColorPickerShortcut.FromEvent(e);
+        if (shortcut != _shortcuts.Hex && shortcut != _shortcuts.Rgb)
         {
             base.OnPreviewKeyDown(e);
             return;
         }
-        e.Handled = true;
-        if (e.Key == Key.Escape) Close();
-        else if (!e.IsRepeat) Confirm();
-    }
 
-    private void Confirm()
-    {
-        // 在确认时重新采样，避免快速移动后复制上一帧的颜色。
-        Selection = RefreshSample();
-        if (Selection.HasValue) DialogResult = true;
+        e.Handled = true;
+        if (e.IsRepeat || !_timer.IsEnabled || !RefreshSample()) return;
+
+        // 在按键时取最新像素，复制与预览完全一致的字符串。写入失败时允许原地重试。
+        try
+        {
+            System.Windows.Clipboard.SetText(shortcut == _shortcuts.Hex ? Hex.Text : Rgb.Text);
+        }
+        catch (System.Runtime.InteropServices.ExternalException ex)
+        {
+            Logger.Warn($"[Color] Clipboard unavailable: {ex.Message}");
+            Hint.Text = LocalizationService.Get("CopyFailed");
+            return;
+        }
+        DialogResult = true;
     }
 
     protected override void OnLostMouseCapture(System.Windows.Input.MouseEventArgs e)

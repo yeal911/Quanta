@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
         Topmost="True" AllowsTransparency="True" Background="Transparent"
-        Width="248" SizeToContent="Height" Opacity="0"
+        MinWidth="304" SizeToContent="WidthAndHeight" Opacity="0"
         Cursor="Cross" ForceCursor="True" UseLayoutRounding="True" Focusable="True">
     <Border Background="{DynamicResource WindowBackground}" BorderBrush="{DynamicResource WindowBorder}"
             BorderThickness="1" CornerRadius="8" Padding="9">
@@ -20,15 +20,38 @@
                         <Border Width="10" Height="10" BorderThickness="1" BorderBrush="{DynamicResource PrimaryText}"/>
                     </Grid>
                 </Border>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
-                    <Border x:Name="Swatch" CornerRadius="4" Height="31" BorderThickness="1"
-                            BorderBrush="{DynamicResource InputBorder}"/>
-                    <TextBlock x:Name="Hex" FontFamily="Consolas" FontSize="17" FontWeight="SemiBold"
-                               Foreground="{DynamicResource PrimaryText}" Margin="0,5,0,1"/>
-                    <TextBlock x:Name="Rgb" FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource SecondaryText}"/>
-                </StackPanel>
+                <Grid Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                    <Grid.Resources>
+                        <Style x:Key="Shortcut" TargetType="TextBlock">
+                            <Setter Property="FontFamily" Value="Consolas"/>
+                            <Setter Property="FontSize" Value="12"/>
+                            <Setter Property="Foreground" Value="{DynamicResource MenuItemSelectedForeground}"/>
+                            <Setter Property="Background" Value="{DynamicResource MenuItemSelectedBackground}"/>
+                            <Setter Property="TextAlignment" Value="Center"/>
+                            <Setter Property="Padding" Value="5,3"/>
+                            <Setter Property="Margin" Value="8,3,0,0"/>
+                        </Style>
+                    </Grid.Resources>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="126"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Border x:Name="Swatch" Grid.ColumnSpan="2" CornerRadius="4" Height="30" Margin="0,0,0,4"
+                            BorderThickness="1" BorderBrush="{DynamicResource InputBorder}"/>
+                    <TextBlock x:Name="Hex" Grid.Row="1" FontFamily="Consolas" FontSize="17" FontWeight="SemiBold"
+                               VerticalAlignment="Center" Foreground="{DynamicResource PrimaryText}"/>
+                    <TextBlock x:Name="HexShortcut" Grid.Row="1" Grid.Column="1" Style="{StaticResource Shortcut}"/>
+                    <TextBlock x:Name="Rgb" Grid.Row="2" FontFamily="Consolas" FontSize="12" VerticalAlignment="Center"
+                               Foreground="{DynamicResource SecondaryText}"/>
+                    <TextBlock x:Name="RgbShortcut" Grid.Row="2" Grid.Column="1" Style="{StaticResource Shortcut}"/>
+                </Grid>
             </Grid>
-            <TextBlock x:Name="Hint" TextWrapping="Wrap" FontSize="11" Margin="0,7,0,0"
+            <TextBlock x:Name="Hint" TextWrapping="Wrap" MaxWidth="292" FontSize="11" Margin="0,7,0,0"
                        Foreground="{DynamicResource SecondaryText}" TextAlignment="Center"/>
         </StackPanel>
     </Border>

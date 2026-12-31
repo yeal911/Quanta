@@ -8,6 +8,8 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using System.Runtime.CompilerServices;
+using Quanta.Helpers;
 using Quanta.Models;
 using Quanta.Services;
 using Quanta.ViewModels;
@@ -126,27 +128,119 @@ internal static class Program
         await WaitUntil(() => picker.PointToScreen(new Point()) is { X: > 50, Y: > 50 });
         var corner = picker.PointToScreen(new Point(picker.ActualWidth, picker.ActualHeight));
         Check(corner.X < bottom.X && corner.Y < bottom.Y, "Preview flips away from the lower-right edge");
+        Check(Shortcut(picker, "Hex") == "Ctrl+1" && Shortcut(picker, "Rgb") == "Ctrl+2",
+            "Default shortcuts shown beside the live values");
         ClickAtPointer();
-        await WaitUntil(() => main.Opacity == 1 && vm.SelectedResult?.HasColor == true);
-        Check(Clipboard.GetText() == "unchanged", "Picking alone does not copy");
-        foreach (var theme in new[] { "Light", "Dark" })
+        await Task.Delay(120);
+        KeyDown(picker, Key.Enter);
+        await Press(0x11, 0x33); // Ctrl+3
+        Check(picker.IsMouseCaptured && main.Opacity == 0 && Clipboard.GetText() == "unchanged",
+            "Left-click, Enter and unbound keys do not copy or exit");
+
+        async Task CopyAndExit(ColorPickerWindow window, string expected, params byte[] keys)
         {
-            Application.Current.Resources.MergedDictionaries[0] = Theme(theme);
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            var buttons = Descendants(list).OfType<Button>().Where(b => b.IsVisible).ToArray();
-            Check(buttons.Select(b => b.Content).SequenceEqual(new[] { "#4285F4", "rgb(66, 133, 244)" }),
-                theme + " displays only HEX and RGB");
-            foreach (var button in buttons)
+            bool flashed = false;
+            void DetectFlash(object? sender, EventArgs args) => flashed |= main.IsVisible && main.Opacity > 0;
+            CompositionTarget.Rendering += DetectFlash;
+            try
             {
-                await Click(button);
-                await WaitUntil(() => Clipboard.GetText() == (string)button.Content);
-                Check((string)button.Tag == "Copied" && main.IsVisible && vm.SelectedResult?.HasColor == true,
-                    theme + " copies only " + button.Content);
+                await Press(keys);
+                await WaitUntil(() => !main.IsVisible && !window.IsVisible);
+                await Task.Delay(150);
+                Check(!flashed && !window.IsMouseCaptured && vm.SearchText == "" && Clipboard.GetText() == expected,
+                    $"Copy {expected} and exit without showing the launcher");
             }
+            finally { CompositionTarget.Rendering -= DetectFlash; }
+        }
+
+        async Task<ColorPickerWindow> Reopen()
+        {
+            main.ToggleVisibility();
+            await WaitUntil(() => main.IsVisible && main.Opacity == 1);
+            input.Text = "color";
+            KeyDown(main, Key.Enter);
+            var active = await WaitForPicker();
+            await WaitUntil(() => ((TextBlock)active.FindName("Hex")).Text == "#4285F4");
+            return active;
+        }
+
+        await CopyAndExit(picker, "#4285F4", 0x11, 0x31); // Ctrl+1
+        Application.Current.Resources.MergedDictionaries[0] = Theme("Dark");
+        await CopyAndExit(await Reopen(), "rgb(66, 133, 244)", 0x11, 0x32); // Ctrl+2
+
+        var settings = new CommandSettingsWindow(engine);
+        settings.Show();
+        await WaitUntil(() => ((Grid)settings.FindName("PanelCommands")).Opacity == 1 &&
+            ((Grid)settings.FindName("PanelCommands")).IsVisible);
+        await Click((Button)settings.FindName("MenuGeneral"));
+        var hexBox = (TextBox)settings.FindName("ColorHexShortcutBox");
+        var rgbBox = (TextBox)settings.FindName("ColorRgbShortcutBox");
+        await WaitUntil(() => hexBox.IsVisible && ((Grid)settings.FindName("PanelGeneral")).Opacity == 1);
+        Check(hexBox.Text == "Ctrl+1" && rgbBox.Text == "Ctrl+2", "Old config gets both defaults in General");
+        await Click(hexBox);
+        await WaitUntil(() => hexBox.IsKeyboardFocused);
+        await Press(0x11, 0x32);
+        Check(hexBox.Text == "Ctrl+1" && rgbBox.Text == "Ctrl+2" &&
+            ((TextBlock)settings.FindName("ColorShortcutHelp")).Text == LocalizationService.Get("ColorShortcutConflict"),
+            "Conflicting shortcut rejected without losing either setting");
+        await Press(0x11, 0x10, 0x48); // Ctrl+Shift+H
+        await WaitUntil(() => hexBox.Text == "Ctrl+Shift+H");
+        await Click(rgbBox);
+        await WaitUntil(() => rgbBox.IsKeyboardFocused);
+        await Press(0x77); // F8
+        await WaitUntil(() => rgbBox.Text == "F8");
+        settings.Close();
+        var saved = ConfigLoader.Reload().AppSettings;
+        Check(saved.ColorHexShortcut == "Ctrl+Shift+H" && saved.ColorRgbShortcut == "F8",
+            "Both customized shortcuts persist after a config reload");
+
+        picker = await Reopen();
+        Check(Shortcut(picker, "Hex") == "Ctrl+Shift+H" && Shortcut(picker, "Rgb") == "F8",
+            "Custom bindings shown without restarting");
+        await Press(0x11, 0x31);
+        await Press(0x11, 0x32);
+        Check(picker.IsMouseCaptured && Clipboard.GetText() == "rgb(66, 133, 244)", "Previous bindings inactive");
+        await CopyAndExit(picker, "#4285F4", 0x11, 0x10, 0x48);
+        await CopyAndExit(await Reopen(), "rgb(66, 133, 244)", 0x77);
+
+        // 手动输入色值的转换和复制仍然可用。
+        main.ToggleVisibility();
+        await WaitUntil(() => main.IsVisible && main.Opacity == 1);
+        input.Text = "#4285F4";
+        await WaitUntil(() => vm.SelectedResult?.HasColor == true);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        var buttons = Descendants(list).OfType<Button>().Where(b => b.IsVisible &&
+            b.DataContext is SearchResult { HasColor: true }).ToArray();
+        Check(buttons.Length == 3, "Typed colors still show HEX, RGB and HSL");
+        foreach (var button in buttons)
+        {
+            await Click(button);
+            await WaitUntil(() => Clipboard.GetText() == (string)button.Content);
+            Check((string)button.Tag == "Copied" && main.IsVisible, "Typed color still copies " + button.Content);
         }
         main.Close();
         backdrop.Close();
     }
+
+    private static string Shortcut(ColorPickerWindow window, string format) =>
+        ((TextBlock)window.FindName(format + "Shortcut")).Text;
+
+    private static async Task Press(params byte[] keys)
+    {
+        try
+        {
+            foreach (var key in keys) keybd_event(key, 0, 0, UIntPtr.Zero);
+            await Task.Delay(50);
+        }
+        finally
+        {
+            foreach (var key in keys.Reverse()) keybd_event(key, 0, 2, UIntPtr.Zero);
+        }
+        await Task.Delay(50);
+    }
+
+    [DllImport("user32.dll")]
+    private static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
 
     private static async Task Click(FrameworkElement target)
     {
@@ -179,12 +273,12 @@ internal static class Program
         target.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(target), 0, key)
             { RoutedEvent = Keyboard.PreviewKeyDownEvent });
 
-    private static async Task WaitUntil(Func<bool> ready)
+    private static async Task WaitUntil(Func<bool> ready, [CallerArgumentExpression("ready")] string? check = null)
     {
         var end = DateTime.UtcNow.AddSeconds(5);
         while (!ready())
         {
-            if (DateTime.UtcNow >= end) throw new TimeoutException("WPF state did not settle");
+            if (DateTime.UtcNow >= end) throw new TimeoutException($"WPF state did not settle: {check}");
             await Task.Delay(30);
         }
     }

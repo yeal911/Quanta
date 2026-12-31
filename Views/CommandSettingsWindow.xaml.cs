@@ -242,6 +242,8 @@ public partial class CommandSettingsWindow : Window
         ExchangeRateCacheHint.Text = LocalizationService.Get("ExchangeRateCacheHint");
 
         HotkeyLabel.Text = LocalizationService.Get("Hotkey");
+        ColorPickerLabel.Text = LocalizationService.Get("BuiltinCmd_color");
+        RefreshColorShortcuts();
         ImportButton.Content = LocalizationService.Get("ImportCommand");
         ExportButton.Content = LocalizationService.Get("ExportCommand");
         StartWithWindowsCheck.Content = LocalizationService.Get("StartWithWindows");
@@ -376,6 +378,7 @@ public partial class CommandSettingsWindow : Window
         commands.Add(new BuiltInCommandItem(LocalizationService.Get("GroupPower"), "sleep", LocalizationService.Get("BuiltinCmd_sleep"), LocalizationService.Get("BuiltinDesc_sleep")));
 
         // Feature Commands
+        commands.Add(new BuiltInCommandItem(LocalizationService.Get("GroupFeature"), "color", LocalizationService.Get("BuiltinCmd_color"), LocalizationService.Get("BuiltinDesc_color")));
         commands.Add(new BuiltInCommandItem(LocalizationService.Get("GroupFeature"), "record", LocalizationService.Get("BuiltinCmd_record"), LocalizationService.Get("BuiltinDesc_record")));
         commands.Add(new BuiltInCommandItem(LocalizationService.Get("GroupFeature"), "clip", LocalizationService.Get("BuiltinCmd_clip"), LocalizationService.Get("BuiltinDesc_clip")));
 
